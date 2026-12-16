@@ -1,0 +1,1215 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dari Kode ke Gerakan — Arsitektur Bahasa Pemrograman dalam Robotik</title>
+<style>
+  :root{
+    --bg:#0a0e15;
+    --panel:#111823;
+    --panel2:#0e141d;
+    --line:#1e2a3a;
+    --txt:#d7e1ee;
+    --dim:#7f8fa6;
+    --cyan:#38e1c6;
+    --amber:#ffb547;
+    --violet:#a78bfa;
+    --red:#ff6b6b;
+    --green:#7ee787;
+    --mono:"Cascadia Code","JetBrains Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:
+      radial-gradient(1200px 600px at 15% -10%, #12324a55, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #2a1a3a55, transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    line-height:1.55;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:48px 22px 120px}
+
+  /* ---------- header ---------- */
+  header.top{margin-bottom:8px}
+  .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
+  h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;margin:10px 0 14px;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--amber)}
+  .sub{color:var(--dim);max-width:760px;font-size:16px}
+  .sub b{color:var(--txt);font-weight:600}
+
+  /* ---------- layer rail ---------- */
+  .stack{position:relative;margin-top:40px;padding-left:0}
+  #rail{
+    position:absolute;left:26px;top:0;bottom:0;width:2px;
+    background:linear-gradient(180deg,transparent,var(--line) 6%,var(--line) 94%,transparent);
+  }
+  #pulse{
+    position:absolute;left:26px;top:0;width:14px;height:14px;margin-left:-6px;
+    border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 0 0 #38e1c655, 0 0 18px 4px #38e1c666;
+    animation:travel 7s cubic-bezier(.5,0,.5,1) infinite;
+    z-index:5;pointer-events:none;
+  }
+  @keyframes travel{
+    0%{top:2%;opacity:0}
+    6%{opacity:1}
+    94%{opacity:1}
+    100%{top:98%;opacity:0}
+  }
+
+  .layer{
+    position:relative;
+    margin:0 0 18px 0;
+    padding:20px 20px 20px 68px;
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);
+    border-radius:14px;
+    opacity:0;transform:translateY(14px);
+    transition:opacity .5s ease,transform .5s ease,border-color .25s,box-shadow .25s;
+  }
+  .layer.in{opacity:1;transform:none}
+  .layer::before{ /* connector */
+    content:"";position:absolute;left:-21px;top:38px;width:21px;height:1px;background:var(--line);
+  }
+  .layer:hover{border-color:#31465f}
+  .layer.live{
+    border-color:var(--accent,var(--cyan));
+    box-shadow:0 0 0 1px var(--accent,var(--cyan)),
+               0 14px 40px -18px var(--accent,var(--cyan));
+  }
+  .num{
+    position:absolute;left:12px;top:18px;
+    width:30px;height:30px;border-radius:9px;
+    display:grid;place-items:center;
+    font-family:var(--mono);font-size:13px;font-weight:700;
+    color:#06121a;background:var(--accent,var(--cyan));
+  }
+  .layer h2{margin:0;font-size:17px;letter-spacing:-.01em;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
+  .layer h2 .tag{
+    font-family:var(--mono);font-size:10.5px;font-weight:600;
+    color:var(--accent,var(--cyan));border:1px solid currentColor;
+    padding:1px 7px;border-radius:999px;opacity:.85;white-space:nowrap;
+  }
+  .layer p.why{margin:8px 0 0;color:var(--dim);font-size:14px}
+  .layer p.why b{color:var(--txt)}
+
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  @media(max-width:780px){.cols{grid-template-columns:1fr}}
+  .box{background:#0a1017;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .box h3{margin:0 0 6px;font-size:11px;font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  pre{margin:0;font-family:var(--mono);font-size:12.3px;line-height:1.55;overflow-x:auto;white-space:pre}
+  .c-com{color:#5b6b82}.c-key{color:#79c0ff}.c-str{color:#a5d6a7}.c-num{color:#ffab70}.c-fn{color:#d2a8ff}
+  ul.facts{margin:0;padding-left:16px;font-size:13px;color:#b6c4d6}
+  ul.facts li{margin:3px 0}
+  ul.facts code{font-family:var(--mono);font-size:12px;color:var(--amber);background:#1a1408;padding:0 4px;border-radius:4px}
+
+  /* ---------- controls ---------- */
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:26px 0 6px}
+  button{
+    font-family:var(--mono);font-size:12.5px;font-weight:600;
+    color:#06121a;background:var(--cyan);border:0;border-radius:9px;
+    padding:9px 15px;cursor:pointer;transition:transform .12s,filter .2s;
+  }
+  button:hover{filter:brightness(1.12)}
+  button:active{transform:translateY(1px)}
+  button.ghost{background:transparent;color:var(--dim);border:1px solid var(--line)}
+  button.ghost:hover{color:var(--txt);border-color:#31465f}
+  .hint{font-family:var(--mono);font-size:11.5px;color:#5d6b7f}
+
+  /* ---------- sections ---------- */
+  section{margin-top:64px}
+  section > h2{font-size:23px;margin:0 0 6px;letter-spacing:-.015em}
+  section > .lead{color:var(--dim);margin:0 0 22px;font-size:14.5px;max-width:780px}
+
+  /* ---------- loop diagram ---------- */
+  .loopwrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;overflow:auto}
+  svg.loop{display:block;width:100%;min-width:640px;height:auto}
+
+  /* ---------- trace table ---------- */
+  .trace{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel2)}
+  .trow{display:grid;grid-template-columns:56px 200px 1fr;gap:0;border-bottom:1px solid var(--line)}
+  .trow:last-child{border-bottom:0}
+  .trow .n{padding:13px 12px;font-family:var(--mono);font-size:12px;color:var(--dim);background:#0a1017;display:flex;align-items:center}
+  .trow .where{padding:13px 14px;font-size:13px;font-weight:600;border-right:1px solid var(--line)}
+  .trow .what{padding:13px 16px;font-size:13px;color:#b6c4d6}
+  .trow .what code{font-family:var(--mono);font-size:12px;color:var(--amber);background:#1a1408;padding:1px 5px;border-radius:4px}
+  @media(max-width:720px){
+    .trow{grid-template-columns:1fr}
+    .trow .n{display:none}
+    .trow .where{border-right:0;border-bottom:1px solid var(--line)}
+  }
+  .down{color:var(--cyan)} .up{color:var(--violet)}
+
+  /* ---------- live robot ---------- */
+  .robotwrap{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+  .scene{position:relative;height:540px;background:radial-gradient(600px 320px at 50% 62%, #12202e, #0a1017 72%);border:1px solid var(--line);border-radius:16px;overflow:hidden;perspective:1400px;cursor:grab;touch-action:none}
+  .scene:active{cursor:grabbing}
+  .world{position:absolute;left:50%;top:74%;width:0;height:0;transform-style:preserve-3d;transform:rotateX(62deg) rotateZ(-32deg) scale3d(.82,.82,.82);will-change:transform}
+  .node{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+  .face{position:absolute;backface-visibility:visible}
+  .floor{position:absolute;left:-450px;top:-450px;width:900px;height:900px;background:repeating-linear-gradient(0deg,transparent 0 39px,#172435 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,#172435 39px 40px),radial-gradient(circle at 50% 50%,#142131,#0a1017 68%)}
+  .shadow{position:absolute;left:-150px;top:-120px;width:300px;height:240px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent)}
+  .scene .cap{position:absolute;left:14px;bottom:12px;font-family:var(--mono);font-size:11px;color:#5b6b82;pointer-events:none}
+  .scene .live{position:absolute;right:14px;top:12px;font-family:var(--mono);font-size:11px;color:#38e1c6;pointer-events:none}
+  .hud{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px}
+  .hud h3{margin:0 0 8px;font-size:11px;font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .hud .phase{font-family:var(--mono);font-size:11.5px;color:var(--cyan);min-height:34px;line-height:1.45}
+  .row{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:12px;padding:5px 0;border-bottom:1px dashed #1a2434}
+  .row span:first-child{color:var(--dim)}
+  .row b{color:var(--txt);font-weight:600}
+  .bar{height:8px;background:#0a1017;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38e1c6,#ffb547)}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+  .chips span{font-family:var(--mono);font-size:9.5px;padding:2px 6px;border-radius:5px;border:1px solid var(--line);color:var(--dim)}
+  .chips span.on{color:#06121a;background:var(--cyan);border-color:var(--cyan)}
+  .chips span.on.am{color:#06121a;background:var(--amber);border-color:var(--amber)}
+  .hud .controls{margin:14px 0 0}
+  @media(max-width:820px){.robotwrap{grid-template-columns:1fr}}
+
+  /* ---------- per-step visuals ---------- */
+  .steps{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel2)}
+  .step{
+    display:grid;grid-template-columns:148px 330px 1fr;gap:16px;align-items:center;
+    padding:14px 16px;border-bottom:1px solid var(--line);
+  }
+  .step:last-child{border-bottom:0}
+  .step .meta .n2{font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.04em}
+  .step .meta .where2{font-size:13px;font-weight:600;color:var(--txt);margin-top:2px}
+  .step .meta .dir{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:3px}
+  .step svg{display:block;width:100%;height:auto;background:#0a1017;border:1px solid var(--line);border-radius:10px}
+  .step .what2{font-size:13px;color:#b6c4d6}
+  .step .what2 code{font-family:var(--mono);font-size:12px;color:var(--amber);background:#1a1408;padding:1px 5px;border-radius:4px}
+  @media(max-width:920px){
+    .step{grid-template-columns:1fr;gap:10px}
+  }
+  svg .t1{fill:#d7e1ee;font:600 10.5px "Segoe UI",sans-serif}
+  svg .tm{fill:#7f8fa6;font:9.5px "Cascadia Code",monospace}
+  svg .ta{fill:#ffb547;font:700 9.5px "Cascadia Code",monospace}
+  svg .tc{fill:#38e1c6;font:700 9.5px "Cascadia Code",monospace}
+  svg .box{fill:#131c28;stroke:#2b3b4f;stroke-width:1.1}
+  svg .wire{stroke:#2b3b4f;stroke-width:1.2;fill:none}
+  svg .cy{stroke:#38e1c6;stroke-width:1.6;fill:none}
+  svg .am{stroke:#ffb547;stroke-width:1.6;fill:none}
+  svg .vi{stroke:#a78bfa;stroke-width:1.6;fill:none}
+  svg .gr{stroke:#7ee787;stroke-width:1.6;fill:none}
+  svg .or{stroke:#ff9f6b;stroke-width:1.6;fill:none}
+  svg .dash{stroke-dasharray:4 3}
+  svg .b-cy{fill:#12302e;stroke:#38e1c6;stroke-width:1}
+  svg .b-am{fill:#1a1408;stroke:#ffb547;stroke-width:1}
+  svg .b-vi{fill:#1c1630;stroke:#a78bfa;stroke-width:1}
+  svg .b-or{fill:#24160d;stroke:#ff9f6b;stroke-width:1}
+  svg .f-cy{fill:#38e1c6}
+  svg .f-am{fill:#ffb547}
+  svg .f-vi{fill:#a78bfa}
+  svg .f-or{fill:#ff9f6b}
+
+  /* ---------- tables ---------- */
+  table{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--panel2);border-radius:12px;overflow:hidden}
+  th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);background:#0a1017}
+  tr:last-child td{border-bottom:0}
+  td code{font-family:var(--mono);font-size:12.2px;color:var(--amber)}
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+
+  /* ---------- callout ---------- */
+  .callout{border-left:3px solid var(--amber);background:#1a1408aa;padding:14px 18px;border-radius:0 12px 12px 0;font-size:14px;margin-top:22px}
+  .callout b{color:var(--amber)}
+  .callout.red{border-color:var(--red);background:#1f0d0daa}
+  .callout.red b{color:var(--red)}
+
+  footer{margin-top:70px;color:#4f5c70;font-family:var(--mono);font-size:11.5px;border-top:1px solid var(--line);padding-top:18px}
+
+  @media(prefers-reduced-motion:reduce){
+    #pulse{animation:none;opacity:0}
+    .layer{transition:none;opacity:1;transform:none}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="kicker">Robotika · Software Stack</div>
+    <h1>Dari Kode ke <em>Gerakan</em></h1>
+    <p class="sub">
+      Satu baris kode harus melewati <b>8 lapisan</b> sebelum jadi torsi di motor.
+      Halaman ini memetakan tiap lapisan, apa yang berubah di situ, dan bentuk konkretnya:
+      dari Python → DDS → C++ → CAN frame → register PWM → arus listrik → engsel bergerak.
+    </p>
+    <div class="controls">
+      <button id="play">▶ Jalankan sinyal</button>
+      <button class="ghost" id="reset">Reset</button>
+      <span class="hint">menyalakan lapisan satu per satu, urutan turun lalu naik</span>
+    </div>
+  </header>
+
+  <div class="stack" id="stack">
+    <div id="rail"></div>
+    <div id="pulse"></div>
+
+    <!-- 0 -->
+    <article class="layer" style="--accent:#ff6b6b">
+      <div class="num">0</div>
+      <h2>Niat Manusia <span class="tag">spesifikasi</span></h2>
+      <p class="why">Belum ada kode. Ini <b>kontrak perilaku</b>: robot harus apa, dalam kondisi apa, seberapa cepat.</p>
+      <div class="cols">
+        <div class="box">
+          <h3>Contoh spesifikasi</h3>
+          <pre>Ambil kotak 2 kg
+dari (0.4, 0.0, 0.05) m
+ke   (0.4, 0.3, 0.20) m
+dalam ≤ 2 detik
+tanpa overshoot &gt; 5 mm
+henti total kalau e-stop ditekan</pre>
+        </div>
+        <div class="box">
+          <h3>Yang diturunkan dari sini</h3>
+          <ul class="facts">
+            <li>Beban → kebutuhan torsi motor</li>
+            <li>Kecepatan → deadline kontrol (1 kHz? 100 Hz?)</li>
+            <li>Akurasi → pemilihan sensor (encoder CPR)</li>
+            <li>Safety → jalur <b>hardware</b>, bukan software</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 1 -->
+    <article class="layer" style="--accent:#7ee787">
+      <div class="num">1</div>
+      <h2>Bahasa Tingkat Tinggi <span class="tag">Python · C++ · Rust</span></h2>
+      <p class="why">
+        Tempat kamu menulis. Bahasa di sini <b>tidak menyentuh hardware langsung</b> —
+        semua panggilan fungsi adalah permintaan ke lapisan bawah.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Application code</h3>
+          <pre><span class="c-com"># kode aplikasi — jalan di CPU companion</span>
+<span class="c-key">from</span> arm_msgs.action <span class="c-key">import</span> MoveJoint
+
+<span class="c-key">def</span> <span class="c-fn">pick_box</span>(arm, box):
+    arm.go_home()
+    arm.move_joint(<span class="c-num">2</span>, <span class="c-num">90.0</span>)   <span class="c-com"># derajat</span>
+    arm.gripper.close(force=<span class="c-num">30</span>) <span class="c-com"># newton</span>
+    <span class="c-key">return</span> arm.lift(<span class="c-num">0.2</span>)         <span class="c-com"># meter</span></pre>
+        </div>
+        <div class="box">
+          <h3>Apa yang terjadi pada kode ini</h3>
+          <ul class="facts">
+            <li><b>Python</b>: interpreter CPython → bytecode → C API. Lambat, cocok untuk logika &amp; AI.</li>
+            <li><b>C++</b>: disusun jadi objek mesin. Cepat, deterministik, dipakai untuk controller real-time.</li>
+            <li><b>Rust</b>: tanpa GC, ownership dicek saat compile → makin dipakai di firmware safety.</li>
+            <li>Fungsi <code>move_joint</code> bukan sihir — isinya kirim pesan ke lapisan 2.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 2 -->
+    <article class="layer" style="--accent:#38e1c6">
+      <div class="num">2</div>
+      <h2>Middleware &amp; Framework <span class="tag">ROS 2 · DDS · micro-ROS</span></h2>
+      <p class="why">
+        Menyambung banyak proses yang berbeda bahasa. Call Python → diterjemahkan jadi <b>pesan biner</b>
+        di atas UDP/TCP, lalu node C++ di sisi lain membacanya.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Serialisasi pesan (IDL → biner)</h3>
+          <pre><span class="c-com"># .msg / .idl</span>
+<span class="c-key">float64</span>[] position
+<span class="c-key">float64</span>[] velocity
+<span class="c-com">string</span>  name
+
+<span class="c-com"># dikirim sebagai topic</span>
+<span class="c-fn">joint_states</span>  (sensor_msgs/msg/JointState)
+<span class="c-fn">joint_command</span> (trajectory_msgs)</pre>
+        </div>
+        <div class="box">
+          <h3>Peran middleware</h3>
+          <ul class="facts">
+            <li><b>Topic</b>: publish/subscribe, 1→N (sensor data).</li>
+            <li><b>Service</b>: request/response (baca konfigurasi).</li>
+            <li><b>Action</b>: tugas panjang + feedback (gerak trajectory).</li>
+            <li><b>QoS</b>: <code>reliable</code> untuk perintah, <code>best_effort</code> untuk kamera 30 fps.</li>
+            <li><b>micro-ROS</b>: DDS mini di MCU, supaya MCU jadi node ROS juga.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="why" style="margin-top:12px">
+        Di titik ini bahasa pemrograman sudah <b>hilang</b>. Yang tersisa: alamat, panjang, tipe, dan byte.
+      </p>
+    </article>
+
+    <!-- 3 -->
+    <article class="layer" style="--accent:#a78bfa">
+      <div class="num">3</div>
+      <h2>Build &amp; Toolchain <span class="tag">gcc · clang · CMake · linker</span></h2>
+      <p class="why">
+        Kode C/C++ → instruksi mesin untuk CPU target. Kalau target MCU, compile-nya
+        <b>cross-compile</b>: mesin x86 di laptop menghasilkan kode ARM.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Pipeline build</h3>
+          <pre>main.cpp
+  → <span class="c-fn">arm-none-eabi-g++</span> -O2 -mcpu=cortex-m4
+  → main.o
+  → <span class="c-fn">ld</span> + linker script (.text .data .bss)
+  → firmware.elf
+  → <span class="c-fn">objcopy</span> -O binary
+  → firmware.bin  → di-flash ke 0x08000000</pre>
+        </div>
+        <div class="box">
+          <h3>Detail yang sering bikin bug</h3>
+          <ul class="facts">
+            <li>Linker script menaruh <b>vector table</b> di alamat pertama — titik masuk reset.</li>
+            <li><code>volatile</code> wajib untuk register hardware, kalau tidak optimizer menghapus tulis.</li>
+            <li><code>-O2</code> bisa mengubah timing; kode kontrol kritis sering butuh <code>-O2</code> + cek siklus.</li>
+            <li>Flag <code>-ffreestanding</code> / <code>-nostdlib</code>: tanpa OS, tanpa <code>malloc</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 4 -->
+    <article class="layer" style="--accent:#ffb547">
+      <div class="num">4</div>
+      <h2>OS / RTOS <span class="tag">Linux PREEMPT_RT · FreeRTOS · Zephyr</span></h2>
+      <p class="why">
+        Banyak tugas bersaing untuk satu CPU. OS memutuskan siapa jalan kapan.
+        Robot butuh <b>determinisme</b>: kontrol harus selesai sebelum deadline, tiap kali.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Task &amp; prioritas</h3>
+          <pre><span class="c-key">void</span> <span class="c-fn">control_task</span>(<span class="c-key">void</span>*){
+  <span class="c-key">while</span>(<span class="c-num">1</span>){
+    <span class="c-fn">read_sensors</span>();
+    <span class="c-fn">compute_pid</span>();      <span class="c-com">// 1 kHz</span>
+    <span class="c-fn">write_motors</span>();
+    <span class="c-fn">vTaskDelayUntil</span>(&amp;t, <span class="c-num">1</span>); <span class="c-com">// 1 ms</span>
+  }
+}
+<span class="c-com">// prioritas: control(5) &gt; comms(3) &gt; logging(1)</span></pre>
+        </div>
+        <div class="box">
+          <h3>Bare-metal vs RTOS vs Linux</h3>
+          <ul class="facts">
+            <li><b>Bare-metal</b>: satu <code>loop()</code>. Cukup untuk 1 motor. Jitter kecil, tidak fleksibel.</li>
+            <li><b>RTOS</b>: preemptive, prioritas, mutex, ISR. Deadline terjamin mikrodetik–milidetik.</li>
+            <li><b>Linux + PREEMPT_RT</b>: kaya library (AI, vision), jitter puluhan µs. Loop berat jalan di sini.</li>
+            <li>Kontrol kritis tetap turun ke MCU: Linux bisa telat, motor tidak boleh.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 5 -->
+    <article class="layer" style="--accent:#79c0ff">
+      <div class="num">5</div>
+      <h2>HAL &amp; Driver <span class="tag">GPIO · PWM · I2C · SPI · UART · CAN</span></h2>
+      <p class="why">
+        Inilah tempat abstraksi berakhir. <code>set_motor(0.6)</code> jadi <b>tulis angka ke alamat memori</b>
+        yang terhubung ke pin fisik.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Dari API ke register</h3>
+          <pre><span class="c-com">// API tingkat tinggi</span>
+motor.<span class="c-fn">set_duty</span>(<span class="c-num">0.6</span>);            <span class="c-com">// 60%</span>
+
+<span class="c-com">// isi HAL</span>
+<span class="c-fn">TIM1</span>-&gt;CCR1 = <span class="c-num">0.6</span> * <span class="c-fn">TIM1</span>-&gt;ARR;
+
+<span class="c-com">// isi sebenarnya: satu store ke memori-mapped IO</span>
+*(<span class="c-key">volatile uint32_t</span>*)<span class="c-num">0x40012C34</span> = <span class="c-num">0x0999</span>;</pre>
+        </div>
+        <div class="box">
+          <h3>Bus yang dipakai robot</h3>
+          <ul class="facts">
+            <li><b>PWM</b>: timer counter + compare → duty cycle. 20 kHz agar tak berdecit.</li>
+            <li><b>I2C</b>: 400 kHz, IMU &amp; sensor jarak. 2 kabel, banyak device.</li>
+            <li><b>SPI</b>: 10+ MHz, encoder absolut &amp; display.</li>
+            <li><b>UART</b>: debug &amp; GPS, point-to-point.</li>
+            <li><b>CAN</b>: bus tahan bising antar-joint; pesan 8 byte dengan ID prioritas.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 6 -->
+    <article class="layer" style="--accent:#d2a8ff">
+      <div class="num">6</div>
+      <h2>Firmware di MCU <span class="tag">STM32 · ESP32 · Teensy</span></h2>
+      <p class="why">
+        Program C kecil yang berjalan abadi. Punya dua jalur: <b>ISR</b> (reaksi cepat pada event)
+        dan <b>task kontrol</b> (loop periodik). ISR tidak boleh lama.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Struktur tipikal</h3>
+          <pre><span class="c-com">// interrupt: encoder berputar</span>
+<span class="c-key">void</span> <span class="c-fn">TIM2_IRQHandler</span>(<span class="c-key">void</span>){
+  enc_count = <span class="c-fn">TIM2</span>-&gt;CNT;   <span class="c-com">// baca, keluar cepat</span>
+}
+
+<span class="c-com">// 1 kHz: kendali posisi</span>
+err   = target - enc_count;
+u     = Kp*err + Ki*integral + Kd*(err-prev);
+<span class="c-fn">set_pwm</span>(clamp(u));</pre>
+        </div>
+        <div class="box">
+          <h3>Angka nyata</h3>
+          <ul class="facts">
+            <li>Cortex-M4 @168 MHz ≈ 600 DMIPS.</li>
+            <li>Loop 1 kHz = anggaran <b>1000 µs</b> per iterasi.</li>
+            <li>PID + baca encoder + CAN ≈ 20–60 µs → sisa banyak untuk safety check.</li>
+            <li>Watchdog: kalau loop macet &gt; 100 ms → MCU restart paksa.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 7 -->
+    <article class="layer" style="--accent:#ff9f6b">
+      <div class="num">7</div>
+      <h2>Elektronika &amp; Aktuator <span class="tag">driver · H-bridge · motor · encoder</span></h2>
+      <p class="why">
+        Sinyal 3.3 V tidak bisa memutar motor 12 V. <b>Driver</b> menerjemahkan: logika lemah → saklar daya besar.
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Rantai daya</h3>
+          <pre>PWM 3.3 V 60%
+  → gate driver
+  → H-bridge MOSFET
+  → 12 V, arus sesuai beban
+  → motor DC / BLDC
+  → gearbox (rasio 1:50)
+  → torsi di joint</pre>
+        </div>
+        <div class="box">
+          <h3>Umpan balik</h3>
+          <ul class="facts">
+            <li><b>Encoder kuadratur</b>: kanal A/B, 4× decoding → resolusi 4× CPR.</li>
+            <li><b>Arus motor</b> ∝ torsi. Sensor arus = deteksi tabrakan tanpa sensor sentuh.</li>
+            <li><b>Dead-band</b>: H-bridge harus mati sesaat agar tidak short.</li>
+            <li>PWM 0% bukan berarti motor diam — gesekan &amp; gravitasi tetap ada.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- 8 -->
+    <article class="layer" style="--accent:#7ee787">
+      <div class="num">8</div>
+      <h2>Dunia Fisik &amp; Umpan Balik <span class="tag">mekanika · sensor · noise</span></h2>
+      <p class="why">
+        Di sini kode bertemu kenyataan: gesekan, gravitasi, kelenturan, noise sensor, delay.
+        Inilah alasan robot tidak bisa sekadar "open-loop".
+      </p>
+      <div class="cols">
+        <div class="box">
+          <h3>Loop tertutup</h3>
+          <pre>target ─►[ PID ]─► driver ─► motor
+   ▲                        │
+   │                        ▼
+   └── encoder ◄──── gerak joint
+       (ukur, bandingkan, koreksi)</pre>
+        </div>
+        <div class="box">
+          <h3>Realita yang harus dilawan</h3>
+          <ul class="facts">
+            <li><b>Delay</b> 1–5 ms membuat PID agresif jadi osilasi.</li>
+            <li><b>Backlash</b> gearbox → posisi tidak presisi di arah balik.</li>
+            <li><b>Noise</b> encoder/IMU → filter Kalman atau low-pass.</li>
+            <li><b>Gravitasi</b> → butuh feed-forward torsi, bukan cuma PID.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <!-- ================= LOOP DIAGRAM ================= -->
+  <section>
+    <h2>Tiga loop yang berjalan bersamaan</h2>
+    <p class="lead">
+      Robot bukan satu program. Minimal ada tiga loop dengan frekuensi berbeda, di CPU berbeda.
+      Yang cepat tidak boleh menunggu yang lambat.
+    </p>
+    <div class="loopwrap">
+      <svg class="loop" viewBox="0 0 980 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram tiga loop kontrol robot">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="#38e1c6"/>
+          </marker>
+          <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="#a78bfa"/>
+          </marker>
+          <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="#ffb547"/>
+          </marker>
+          <style>
+            .nd{fill:#131c28;stroke:#2b3b4f;stroke-width:1.2}
+            .lb{fill:#d7e1ee;font:600 13px "Segoe UI",sans-serif}
+            .sm{fill:#7f8fa6;font:11px "Cascadia Code",monospace}
+            .hz{font:700 11px "Cascadia Code",monospace}
+            .lne{fill:none;stroke-width:1.8}
+          </style>
+        </defs>
+
+        <!-- row labels -->
+        <text x="10" y="52" class="hz" fill="#ffb547">PLANNER · 1–10 Hz · Linux</text>
+        <text x="10" y="186" class="hz" fill="#a78bfa">PERCEPTION · 10–30 Hz · GPU</text>
+        <text x="10" y="330" class="hz" fill="#38e1c6">CONTROL · 1 kHz · MCU</text>
+
+        <!-- planner row -->
+        <g>
+          <rect class="nd" x="120" y="22" width="150" height="52" rx="10"/>
+          <text x="195" y="44" class="lb" text-anchor="middle">Tujuan</text>
+          <text x="195" y="62" class="sm" text-anchor="middle">"ambil kotak"</text>
+
+          <rect class="nd" x="360" y="22" width="180" height="52" rx="10"/>
+          <text x="450" y="44" class="lb" text-anchor="middle">Perencana gerak</text>
+          <text x="450" y="62" class="sm" text-anchor="middle">trajectory 100 titik</text>
+
+          <rect class="nd" x="630" y="22" width="200" height="52" rx="10"/>
+          <text x="730" y="44" class="lb" text-anchor="middle">Antrian setpoint</text>
+          <text x="730" y="62" class="sm" text-anchor="middle">1 kHz × 2 s</text>
+
+          <line class="lne" stroke="#ffb547" x1="272" y1="48" x2="356" y2="48" marker-end="url(#ar3)"/>
+          <line class="lne" stroke="#ffb547" x1="542" y1="48" x2="626" y2="48" marker-end="url(#ar3)"/>
+        </g>
+
+        <!-- perception row -->
+        <g>
+          <rect class="nd" x="120" y="150" width="150" height="56" rx="10"/>
+          <text x="195" y="172" class="lb" text-anchor="middle">Kamera / LiDAR</text>
+          <text x="195" y="190" class="sm" text-anchor="middle">30 fps, ~33 ms</text>
+
+          <rect class="nd" x="360" y="150" width="180" height="56" rx="10"/>
+          <text x="450" y="172" class="lb" text-anchor="middle">Deteksi objek</text>
+          <text x="450" y="190" class="sm" text-anchor="middle">pose kotak (x,y,z)</text>
+
+          <rect class="nd" x="630" y="150" width="200" height="56" rx="10"/>
+          <text x="730" y="172" class="lb" text-anchor="middle">Pelacakan dunia</text>
+          <text x="730" y="190" class="sm" text-anchor="middle">filter noise + delay</text>
+
+          <line class="lne" stroke="#a78bfa" x1="272" y1="178" x2="356" y2="178" marker-end="url(#ar2)"/>
+          <line class="lne" stroke="#a78bfa" x1="542" y1="178" x2="626" y2="178" marker-end="url(#ar2)"/>
+        </g>
+
+        <!-- control row -->
+        <g>
+          <rect class="nd" x="120" y="296" width="150" height="58" rx="10"/>
+          <text x="195" y="318" class="lb" text-anchor="middle">Setpoint aktif</text>
+          <text x="195" y="336" class="sm" text-anchor="middle">target joint</text>
+
+          <rect class="nd" x="360" y="296" width="180" height="58" rx="10"/>
+          <text x="450" y="318" class="lb" text-anchor="middle">PID 1 kHz</text>
+          <text x="450" y="336" class="sm" text-anchor="middle">error → torsi</text>
+
+          <rect class="nd" x="630" y="296" width="200" height="58" rx="10"/>
+          <text x="730" y="318" class="lb" text-anchor="middle">Motor + encoder</text>
+          <text x="730" y="336" class="sm" text-anchor="middle">gerak &amp; ukur balik</text>
+
+          <line class="lne" stroke="#38e1c6" x1="272" y1="325" x2="356" y2="325" marker-end="url(#ar)"/>
+          <line class="lne" stroke="#38e1c6" x1="542" y1="325" x2="626" y2="325" marker-end="url(#ar)"/>
+          <!-- feedback up -->
+          <path class="lne" stroke="#38e1c6" stroke-dasharray="5 4"
+                d="M730 356 C730 378, 195 378, 195 356" marker-end="url(#ar)"/>
+          <text x="462" y="374" class="sm" text-anchor="middle">umpan balik posisi ~1 ms</text>
+        </g>
+
+        <!-- vertical links: setpoint down -->
+        <path class="lne" stroke="#ffb547" stroke-dasharray="4 4"
+              d="M730 76 C730 100, 195 100, 195 128 C195 200, 195 240, 195 294" marker-end="url(#ar3)"/>
+        <text x="438" y="112" class="sm" text-anchor="middle" fill="#ffb547">trajectory</text>
+
+        <!-- perception up to planner -->
+        <path class="lne" stroke="#a78bfa" stroke-dasharray="4 4"
+              d="M730 148 C730 120, 790 100, 790 76" marker-end="url(#ar2)"/>
+        <text x="820" y="112" class="sm" fill="#a78bfa">pose objek</text>
+      </svg>
+    </div>
+    <div class="callout">
+      <b>Aturan pembagian:</b> loop cepat (1 kHz, di MCU) hanya boleh bergantung pada loop cepat.
+      Planner 1 Hz boleh kelaparan CPU, motor tidak boleh telat 1 ms.
+      Trajectory dikirim sebagai <b>antrian setpoint</b>, bukan satu target — jadi MCU tetap punya kerja
+      valid walau koneksi ke Linux putus.
+    </div>
+  </section>
+
+  <!-- ================= TRACE ================= -->
+  <section>
+    <h2>Jejak satu perintah, lapisan per lapisan</h2>
+    <p class="lead">
+      Anggap aplikasi Python memanggil <code style="font-family:var(--mono);color:var(--amber)">arm.move_joint(2, 90.0)</code>
+      pada lengan robot 6-DOF. Ini urutan lengkapnya — perhatikan bahasanya berubah di tiap langkah.
+    </p>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <marker id="aGr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7ee787"/></marker>
+      <marker id="aCy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#38e1c6"/></marker>
+      <marker id="aAm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ffb547"/></marker>
+      <marker id="aVi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a78bfa"/></marker>
+      <marker id="aOr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ff9f6b"/></marker>
+    </defs></svg>
+    <div class="steps">
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#7ee787">↓ 01 · Python</div><div class="where2">App</div><div class="dir">aplikasi → panggilan fungsi</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Panggilan fungsi Python">
+          <rect class="box" x="8" y="14" width="130" height="50" rx="8"/>
+          <text x="16" y="31" class="tm" fill="#7f8fa6">pick_box.py</text>
+          <text x="16" y="45" class="tc">arm.move_joint(</text>
+          <text x="16" y="57" class="tc">  2, 90.0)</text>
+          <path class="gr" d="M142 39 H186" marker-end="url(#aGr)"/>
+          <circle class="f-cy" cx="144" cy="39" r="3"/>
+          <rect class="b-cy" x="190" y="20" width="102" height="38" rx="8"/>
+          <text x="241" y="36" class="t1" text-anchor="middle">objek Goal</text>
+          <text x="241" y="50" class="tm" text-anchor="middle">joint=2, deg=90</text>
+        </svg>
+        <div class="what2">Panggilan fungsi dibuat. Argumen jadi objek Python. <b>Belum ada hardware terlibat.</b></div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#7ee787">↓ 02 · Python</div><div class="where2">rclpy / DDS</div><div class="dir">objek → byte</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Serialisasi pesan DDS">
+          <rect class="b-cy" x="8" y="20" width="78" height="38" rx="8"/>
+          <text x="47" y="36" class="t1" text-anchor="middle">Goal ROS</text>
+          <text x="47" y="49" class="tm" text-anchor="middle">in-memory</text>
+          <path class="gr" d="M88 39 H120" marker-end="url(#aGr)"/>
+          <text x="104" y="32" class="tm" text-anchor="middle">CDR</text>
+          <rect class="box" x="124" y="16" width="168" height="46" rx="8"/>
+          <text x="132" y="31" class="tm" fill="#ffb547">01 00 00 00 02 00 00 00</text>
+          <text x="132" y="43" class="tm" fill="#ffb547">00 00 B4 42 00 00 00 00</text>
+          <text x="132" y="55" class="tm" fill="#5b6b82">└ idx, 90.0f, pad ┘</text>
+          <path class="cy dash" d="M46 61 C46 72, 250 72, 250 64" marker-end="url(#aCy)"/>
+          <text x="148" y="74" class="tc" text-anchor="middle">UDP / DDS wire</text>
+        </svg>
+        <div class="what2">Diserialisasi ke <code>CDR</code> (biner little-endian), dikirim via DDS/UDP. Bahasa Python hilang di sini.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#38e1c6">↓ 03 · C++</div><div class="where2">Controller node</div><div class="dir">byte → trajectory</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Perencana trajectory">
+          <rect class="box" x="8" y="26" width="96" height="30" rx="7"/>
+          <text x="56" y="45" class="tm" text-anchor="middle">Goal 90°</text>
+          <path class="gr" d="M106 41 H132" marker-end="url(#aGr)"/>
+          <rect class="box" x="136" y="12" width="156" height="56" rx="8"/>
+          <text x="144" y="26" class="tm" fill="#7f8fa6">trajectory (100 pts)</text>
+          <path class="cy" d="M146 58 C166 58, 170 30, 192 30 S220 50, 244 44 S272 38, 286 36" class="dash"/>
+          <circle class="f-cy" cx="150" cy="56" r="2.5"/><circle class="f-cy" cx="286" cy="36" r="2.5"/>
+          <text x="146" y="66" class="tm">t=0</text><text x="272" y="66" class="tm">t=2s</text>
+        </svg>
+        <div class="what2">Node menerima, mengubah target sudut jadi <b>trajectory</b> dengan limit kecepatan &amp; akselerasi.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#38e1c6">↓ 04 · C++</div><div class="where2">ros2_control</div><div class="dir">trajectory → write() 100 Hz</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Loop kontrol mengirim perintah hardware">
+          <rect class="box" x="8" y="24" width="98" height="34" rx="7"/>
+          <text x="57" y="38" class="t1" text-anchor="middle">loop 100 Hz</text>
+          <text x="57" y="51" class="tm" text-anchor="middle">read→update→write</text>
+          <path class="cy" d="M108 40 H136" marker-end="url(#aCy)"/>
+          <rect class="b-cy" x="140" y="18" width="92" height="44" rx="8"/>
+          <text x="186" y="36" class="t1" text-anchor="middle">hw-&gt;write()</text>
+          <text x="186" y="50" class="tm" text-anchor="middle">setpoint[0]</text>
+          <path class="cy" d="M234 40 H258" marker-end="url(#aCy)"/>
+          <rect class="box" x="262" y="28" width="30" height="26" rx="6"/>
+          <text x="277" y="45" class="tm" text-anchor="middle">HW</text>
+        </svg>
+        <div class="what2">Loop 100 Hz: <code>hw-&gt;write()</code> menaruh perintah joint ke antarmuka hardware.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#ffb547">↓ 05 · Driver</div><div class="where2">CAN bus</div><div class="dir">angka → frame 8 byte</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Frame CAN">
+          <text x="150" y="14" class="tc" text-anchor="middle">CAN frame · 1 Mbps · 8 byte</text>
+          <rect class="b-am" x="14" y="22" width="74" height="30" rx="6"/>
+          <text x="51" y="35" class="tm" fill="#ffb547">ID 0x201</text>
+          <text x="51" y="47" class="tm" text-anchor="middle" fill="#7f8fa6">2 byte</text>
+          <rect class="b-am" x="94" y="22" width="188" height="30" rx="6"/>
+          <text x="102" y="34" class="tm" fill="#ffb547">target int32 = 90000</text>
+          <text x="102" y="46" class="tm" fill="#5b6b82">0x00015F90  · skala 0.001°</text>
+          <path class="am" d="M14 60 H180" marker-end="url(#aAm)"/>
+          <text x="150" y="72" class="tm" text-anchor="middle">⊕ twist pair, 120 Ω terminasi</text>
+        </svg>
+        <div class="what2">Dibungkus frame CAN 8 byte: ID <code>0x201</code>, isi target posisi (int32, skala 0.001°).</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#d2a8ff">↓ 06 · MCU</div><div class="where2">ISR</div><div class="dir">frame → buffer → bangunkan task</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Interupsi CAN">
+          <path class="vi" d="M8 50 H26 V28 H50 V50 H74 V28 H98 V50 H122 V32 H138"/>
+          <text x="12" y="68" class="tm">RX edge</text>
+          <path class="vi" d="M138 40 H168" marker-end="url(#aVi)"/>
+          <rect class="b-vi" x="172" y="18" width="120" height="44" rx="8"/>
+          <text x="232" y="35" class="t1" text-anchor="middle">buffer[ ]</text>
+          <text x="232" y="49" class="tm" text-anchor="middle">setpoint ← frame</text>
+          <text x="232" y="72" class="tm" text-anchor="middle">ISR selesai &lt; 5 µs</text>
+        </svg>
+        <div class="what2">Interupsi CAN masuk, frame disimpan ke buffer, ISR keluar cepat. Task kontrol bangun.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#d2a8ff">↓ 07 · MCU</div><div class="where2">PID 1 kHz</div><div class="dir">error → duty PWM</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="PID menghitung duty">
+          <circle cx="34" cy="40" r="12" class="cy"/><text x="34" y="44" class="tm" fill="#38e1c6" text-anchor="middle">Σ</text>
+          <path class="cy" d="M8 40 H22" marker-end="url(#aCy)"/>
+          <path class="cy" d="M46 40 H76" marker-end="url(#aCy)"/>
+          <rect class="b-cy" x="80" y="18" width="120" height="44" rx="8"/>
+          <text x="140" y="34" class="t1" text-anchor="middle">Kp·e + Ki·∫e + Kd·ė</text>
+          <text x="140" y="48" class="tm" text-anchor="middle">e = target − encoder</text>
+          <path class="cy" d="M202 40 H226" marker-end="url(#aCy)"/>
+          <rect class="box" x="230" y="26" width="62" height="28" rx="7"/>
+          <text x="261" y="35" class="tm" text-anchor="middle" fill="#7ee787">PWM</text>
+          <text x="261" y="47" class="tc" text-anchor="middle">60%</text>
+          <path class="cy dash" d="M140 64 C140 74, 34 74, 34 54" marker-end="url(#aCy)"/>
+          <text x="84" y="75" class="tm" text-anchor="middle">umpan balik</text>
+        </svg>
+        <div class="what2">Hitung <code>err = target - encoder</code>. Keluaran PID = duty PWM, di-clamp ke batas arus.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#79c0ff">↓ 08 · HAL</div><div class="where2">Register</div><div class="dir">duty → alamat memori</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Tulis register PWM">
+          <text x="10" y="16" class="tm">memory-mapped IO</text>
+          <rect class="box" x="8" y="24" width="128" height="22" rx="4"/>
+          <text x="15" y="39" class="tm" fill="#79c0ff">0x40012C30  ARR = 1000</text>
+          <rect class="box" x="8" y="50" width="128" height="22" rx="4"/>
+          <text x="15" y="65" class="tm" fill="#79c0ff">0x40012C34  CCR1</text>
+          <path class="cy" d="M140 60 H176" marker-end="url(#aCy)"/>
+          <text x="158" y="52" class="tm" text-anchor="middle">store</text>
+          <rect class="b-cy" x="180" y="26" width="114" height="44" rx="8"/>
+          <text x="237" y="42" class="tc" text-anchor="middle">*REG = 600</text>
+          <text x="237" y="56" class="tm" text-anchor="middle">volatile uint32_t*</text>
+          <text x="270" y="18" class="tm" text-anchor="middle">1 instruksi STR</text>
+        </svg>
+        <div class="what2"><code>*(volatile uint32_t*)0x40012C34 = duty</code> — satu tulis memori, hardware timer mulai PWM.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#ff9f6b">↓ 09 · Elektronika</div><div class="where2">Gate driver + H-bridge</div><div class="dir">3.3 V → 12 V</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Driver H-bridge menggerakkan motor">
+          <rect class="box" x="8" y="20" width="70" height="38" rx="7"/>
+          <text x="43" y="35" class="t1" text-anchor="middle">PWM</text>
+          <text x="43" y="49" class="tm" text-anchor="middle">3.3 V</text>
+          <path class="or" d="M80 39 H104" marker-end="url(#aOr)"/>
+          <rect class="b-or" x="108" y="14" width="78" height="50" rx="7"/>
+          <text x="147" y="30" class="t1" text-anchor="middle">H-bridge</text>
+          <text x="147" y="43" class="tm" text-anchor="middle">4× MOSFET</text>
+          <text x="147" y="55" class="tm" text-anchor="middle">12 V</text>
+          <path class="or" d="M188 39 H210" marker-end="url(#aOr)"/>
+          <circle cx="232" cy="39" r="18" class="or"/>
+          <text x="232" y="43" class="t1" text-anchor="middle">M</text>
+          <path class="or dash" d="M232 62 C232 74, 43 74, 43 60" marker-end="url(#aOr)"/>
+          <text x="150" y="73" class="tm" text-anchor="middle">arus ∝ torsi</text>
+        </svg>
+        <div class="what2">Gate driver → H-bridge → 12 V → motor. Arus mengalir, torsi muncul.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#ff9f6b">↓ 10 · Mekanika</div><div class="where2">Gearbox + joint</div><div class="dir">torsi → sudut</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Joint berputar dengan gearbox">
+          <circle cx="52" cy="40" r="14" class="or"/>
+          <text x="52" y="44" class="tm" fill="#ff9f6b" text-anchor="middle">M</text>
+          <path class="or" d="M66 40 H92" marker-end="url(#aOr)"/>
+          <circle cx="108" cy="40" r="12" class="wire"/><circle cx="126" cy="40" r="7" class="wire"/>
+          <text x="112" y="66" class="tm" text-anchor="middle">1:50</text>
+          <path class="or" d="M136 40 H162" marker-end="url(#aOr)"/>
+          <circle cx="188" cy="46" r="8" class="or"/>
+          <path class="or" d="M188 46 L226 24" stroke-width="3"/>
+          <path class="am dash" d="M208 58 A22 22 0 0 1 232 48" marker-end="url(#aAm)"/>
+          <text x="250" y="30" class="tc">+90°</text>
+          <text x="250" y="43" class="tm">joint 2</text>
+        </svg>
+        <div class="what2">Gearbox mengalikan torsi, joint 2 berputar. Ada gesekan &amp; backlash yang tak ada di kode.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#79c0ff">↑ 11 · Sensor</div><div class="where2">Encoder kuadratur</div><div class="dir">gerak → pulsa A/B</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Sinyal encoder A dan B">
+          <text x="8" y="20" class="tm">A</text>
+          <path class="cy" d="M20 28 H40 V14 H64 V28 H88 V14 H112 V28 H136 V14 H160 V28 H184"/>
+          <text x="8" y="54" class="tm">B</text>
+          <path class="vi" d="M20 62 H52 V48 H76 V62 H100 V48 H124 V62 H148 V48 H172 V62 H196 V48 H220"/>
+          <text x="236" y="22" class="tm">CPR</text><text x="236" y="34" class="tc">4×4096</text>
+          <text x="236" y="50" class="tm">count →</text><text x="236" y="62" class="ta">4721</text>
+        </svg>
+        <div class="what2">Encoder menghasilkan pulsa A/B; timer counter menghitung posisi aktual joint.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#d2a8ff">↑ 12 · MCU</div><div class="where2">CAN TX</div><div class="dir">count → frame balik</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Frame CAN balik">
+          <rect class="box" x="8" y="20" width="100" height="38" rx="7"/>
+          <text x="58" y="36" class="t1" text-anchor="middle">encoder</text>
+          <text x="58" y="49" class="tm" text-anchor="middle">count 4721</text>
+          <path class="vi" d="M110 40 H146" marker-end="url(#aVi)"/>
+          <rect class="b-vi" x="150" y="16" width="142" height="46" rx="8"/>
+          <text x="158" y="30" class="tm" fill="#a78bfa">ID 0x211 · 1 kHz</text>
+          <text x="158" y="42" class="tm">pos=4721 vel=1180</text>
+          <text x="158" y="54" class="tm" fill="#5b6b82">0x12 0x71 0x04 0x9C …</text>
+        </svg>
+        <div class="what2">Posisi dikirim balik via CAN ID <code>0x211</code>, per 1 ms.</div>
+      </div>
+
+      <div class="step">
+        <div class="meta"><div class="n2" style="color:#38e1c6">↑ 13 · Controller</div><div class="where2">Loop tertutup</div><div class="dir">ukur → bandingkan → koreksi</div></div>
+        <svg viewBox="0 0 300 78" role="img" aria-label="Loop umpan balik tertutup">
+          <rect class="box" x="8" y="26" width="54" height="28" rx="6"/>
+          <text x="35" y="44" class="tm" text-anchor="middle">target</text>
+          <path class="cy" d="M64 40 H86" marker-end="url(#aCy)"/>
+          <circle cx="100" cy="40" r="11" class="cy"/><text x="100" y="44" class="tm" fill="#38e1c6" text-anchor="middle">Σ</text>
+          <path class="cy" d="M112 40 H138" marker-end="url(#aCy)"/>
+          <rect class="b-cy" x="142" y="24" width="104" height="32" rx="7"/>
+          <text x="194" y="38" class="t1" text-anchor="middle">PID</text>
+          <text x="194" y="50" class="tm" text-anchor="middle">→ gerak</text>
+          <path class="cy dash" d="M194 58 C194 72, 100 72, 100 52" marker-end="url(#aCy)"/>
+          <text x="150" y="72" class="tm" text-anchor="middle">encoder 1 ms</text>
+          <text x="258" y="34" class="tc">loop</text><text x="258" y="46" class="tc">tutup</text>
+        </svg>
+        <div class="what2">Bandingkan target vs aktual → koreksi → kembali ke langkah 07. Loop tertutup.</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= LIVE ROBOT ================= -->
+  <section id="robot">
+    <h2>Langsung di robot</h2>
+    <p class="lead">
+      Semua lapisan tadi bertemu di sini. Tekan tombol: trajectory dikirim, lengan 3D naik ke 90°,
+      encoder menghitung balik, PID mengoreksi. Geser scene untuk memutar kamera.
+      Angka di panel berasal dari simulasi loop tertutup 1 kHz.
+    </p>
+    <div class="robotwrap">
+      <div class="scene" id="scene">
+        <div class="world" id="world">
+          <div class="floor"></div>
+          <div class="shadow" style="transform:translateZ(1px)"></div>
+        </div>
+        <div class="cap">geser untuk memutar kamera · 3D CSS perspective</div>
+        <div class="live">&#9679; live · 1 kHz</div>
+      </div>
+      <div class="hud">
+        <h3>Loop tertutup · live</h3>
+        <div class="phase" id="rPhase">Siap. Tekan tombol untuk mengirim arm.move_joint(2, 90.0)</div>
+
+        <div class="row"><span>setpoint</span><b id="rSet">0.0°</b></div>
+        <div class="row"><span>aktual (encoder)</span><b id="rAct">0.0°</b></div>
+        <div class="row"><span>error</span><b id="rErr">0.0°</b></div>
+        <div class="row"><span>encoder count</span><b id="rCnt">0</b></div>
+        <div class="row"><span>PWM duty</span><b id="rDuty">0%</b></div>
+        <div class="bar"><i id="rBar"></i></div>
+
+        <div class="chips" id="rChips">
+          <span data-l="0">0 niat</span>
+          <span data-l="1">1 kode</span>
+          <span data-l="2">2 middleware</span>
+          <span data-l="3">3 build</span>
+          <span data-l="4">4 RTOS</span>
+          <span data-l="5">5 HAL</span>
+          <span data-l="6">6 MCU</span>
+          <span data-l="7">7 driver</span>
+          <span data-l="8">8 mekanika</span>
+        </div>
+
+        <div class="controls">
+          <button id="go">▶ Gerakkan ke 90°</button>
+          <button class="ghost" id="goReset">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TABLES ================= -->
+  <section>
+    <h2>Bahasa mana untuk apa</h2>
+    <p class="lead">Satu robot biasanya memakai 3–4 bahasa sekaligus. Ini bukan kekurangan — ini pemisahan tanggung jawab.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Bahasa</th><th>Jalan di</th><th>Dipakai untuk</th><th>Kenapa</th></tr></thead>
+        <tbody>
+          <tr><td><code>Python</code></td><td>Jetson / RPi / laptop</td><td>AI, vision, logika misi, prototyping</td><td>Ekstrem cepat ditulis, library ML lengkap. Tidak real-time.</td></tr>
+          <tr><td><code>C++</code></td><td>Companion computer</td><td>Controller, planner, ROS 2 node</td><td>Kecepatan + kontrol memori, ekosistem ROS matang.</td></tr>
+          <tr><td><code>C</code></td><td>MCU (Cortex-M)</td><td>Firmware, PID, HAL, driver</td><td>Tanpa runtime tersembunyi, prediktabel, bisa tanpa OS.</td></tr>
+          <tr><td><code>Rust</code></td><td>MCU / companion</td><td>Firmware safety, driver</td><td>Tanpa GC, tanpa data race — bug memori ditolak saat compile.</td></tr>
+          <tr><td><code>MicroPython</code></td><td>ESP32 / RP2040</td><td>Prototipe cepat, edukasi</td><td>REPL langsung di board. Jitter tinggi, jarang untuk produksi.</td></tr>
+          <tr><td><code>MATLAB/Simulink</code></td><td>PC</td><td>Desain kontrol, auto-generate C</td><td>Verifikasi model → kode C dari model, dipakai industri.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Kenapa robot tidak bisa cuma pakai satu bahasa</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Kebutuhan</th><th>Program biasa</th><th>Robot</th></tr></thead>
+        <tbody>
+          <tr><td>Alur</td><td>input → proses → output, selesai</td><td>loop abadi sampai dimatikan</td></tr>
+          <tr><td>Waktu</td><td>"cukup cepat"</td><td>deadline keras: 1 ms, tiap kali, tanpa kecuali</td></tr>
+          <tr><td>Dunia</td><td>data bersih</td><td>noise, delay, gesekan, gravitasi</td></tr>
+          <tr><td>Error</td><td>exception, log, lanjut</td><td>salah 1 ms = motor overheat / tabrakan</td></tr>
+          <tr><td>Uji</td><td>unit test</td><td>simulasi fisika + uji hardware-in-the-loop</td></tr>
+          <tr><td>Gagal</td><td>restart</td><td>harus <b>safe state</b>: rem, matikan daya</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout red">
+      <b>Safety tidak pernah lewat software.</b> Emergency stop memutus daya lewat relay/kontaktor hardware,
+      bukan lewat perintah Python atau flag C. Software bisa hang; relay tidak.
+      Yang menghentikan robot berbahaya harus jalur listrik, dan watchdog MCU sebagai lapis kedua.
+    </div>
+  </section>
+
+  <section>
+    <h2>Cara belajar, urut dari bawah</h2>
+    <p class="lead">Urutan ini membuat konsep terasa nyata, bukan abstrak. Tiap langkah bisa berhenti tanpa lanjut.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Langkah</th><th>Yang dipelajari</th><th>Hasil konkret</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Arduino blink + servo</td><td>PWM, loop, register dasar</td><td>motor bergerak dari 1 baris</td></tr>
+          <tr><td>2</td><td>Baca encoder, tulis PID</td><td>loop tertutup, sampling, tuning</td><td>motor berhenti tepat di target</td></tr>
+          <tr><td>3</td><td>Flash STM32 + CAN</td><td>toolchain, linker, RTOS task</td><td>firmware real-time standalone</td></tr>
+          <tr><td>4</td><td>ROS 2 di laptop + micro-ROS</td><td>middleware, pesan, publisher</td><td>laptop bicara ke MCU</td></tr>
+          <tr><td>5</td><td>Simulasi Gazebo/MuJoCo</td><td>kinematika, dinamika, IMU virtual</td><td>robot virtual sebelum hardware</td></tr>
+          <tr><td>6</td><td>Vision + planner</td><td>perception, trajectory, Kalman</td><td>robot memutuskan sendiri</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Lapisan 0–8 · sinyal selalu turun sebagai perintah dan naik sebagai umpan balik ·
+    tiap panah di halaman ini adalah perubahan representasi, bukan sekadar kode yang rapi.
+  </footer>
+</div>
+
+<script>
+(function(){
+  // reveal on scroll
+  var layers = [].slice.call(document.querySelectorAll('.layer'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    layers.forEach(function(l){ io.observe(l); });
+  } else {
+    layers.forEach(function(l){ l.classList.add('in'); });
+  }
+
+  // sequencer
+  var playBtn = document.getElementById('play');
+  var resetBtn = document.getElementById('reset');
+  var timers = [];
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function clearAll(){
+    timers.forEach(clearTimeout); timers = [];
+    layers.forEach(function(l){ l.classList.remove('live'); l.classList.add('in'); });
+  }
+
+  function run(){
+    clearAll();
+    var path = layers.slice();                            // turun 0 -> 8
+    var back = layers.slice(3, 8).reverse();              // naik 8 -> 3 (umpan balik)
+    var seq = path.concat(back);
+    var step = reduce ? 0 : (path.length * 320 + 200) / seq.length;
+    seq.forEach(function(l, i){
+      var t = setTimeout(function(){
+        layers.forEach(function(x){ if (x !== l) x.classList.remove('live'); });
+        l.classList.add('live');
+        if (i === seq.length - 1) {
+          timers.push(setTimeout(function(){ l.classList.remove('live'); }, 900));
+        }
+      }, 60 + i * (reduce ? 120 : 320));
+      timers.push(t);
+    });
+  }
+
+  playBtn.addEventListener('click', run);
+  resetBtn.addEventListener('click', clearAll);
+
+  // ---------- 3D scene (CSS preserve-3d) ----------
+  var world = document.getElementById('world');
+  var sceneEl = document.getElementById('scene');
+
+  function boxNode(w, d, h, color){
+    var n = document.createElement('div');
+    n.className = 'node';
+    function face(fw, fh, t, b){
+      var f = document.createElement('div');
+      f.className = 'face';
+      f.style.width = fw + 'px'; f.style.height = fh + 'px';
+      f.style.left = (-fw/2) + 'px'; f.style.top = (-fh/2) + 'px';
+      f.style.background = color;
+      f.style.filter = 'brightness(' + b + ')';
+      f.style.transform = t;
+      n.appendChild(f);
+    }
+    face(w, d, 'translateZ(' + (h/2) + 'px)', 1.4);                 // top
+    face(w, d, 'translateZ(' + (-h/2) + 'px) rotateX(180deg)', 0.45); // bottom
+    face(w, h, 'translateY(' + (d/2) + 'px) rotateX(90deg)', 1.0);  // +Y
+    face(w, h, 'translateY(' + (-d/2) + 'px) rotateX(90deg)', 0.68); // -Y
+    face(h, d, 'translateX(' + (w/2) + 'px) rotateY(-90deg)', 0.82); // +X
+    face(h, d, 'translateX(' + (-w/2) + 'px) rotateY(-90deg)', 0.58); // -X
+    return n;
+  }
+  function node(parent, transform){
+    var n = document.createElement('div');
+    n.className = 'node';
+    n.style.transform = transform;
+    parent.appendChild(n);
+    return n;
+  }
+  function part(parent, t, w, d, h, color){
+    var n = node(parent, t);
+    n.appendChild(boxNode(w, d, h, color));
+    return n;
+  }
+
+  // companion computer tower on the floor
+  part(world, 'translate3d(-230px, 80px, 45px)', 64, 46, 90, '#2b3a4f');
+  part(world, 'translate3d(-230px, 80px, 96px)', 70, 52, 12, '#38e1c6');
+
+  // robot base + pedestal
+  part(world, 'translate3d(0px, 0px, 10px)', 150, 120, 20, '#243247');
+  part(world, 'translate3d(0px, 0px, 25px)', 112, 98, 10, '#2c3d54');
+  part(world, 'translate3d(0px, 0px, 78px)', 64, 64, 96, '#34496a');
+
+  // arm rotating around shoulder (local +X = arm direction)
+  var arm3d = node(world, 'translate3d(0px, 0px, 126px)');
+  arm3d.id = 'arm3d';
+  part(arm3d, 'translate3d(0px, 0px, 0px)', 40, 44, 44, '#2aa596');
+  part(arm3d, 'translate3d(74px, 0px, 0px)', 148, 26, 26, '#3a506d');
+  part(arm3d, 'translate3d(148px, 0px, 0px)', 32, 34, 34, '#4a6382');
+  var fore = node(arm3d, 'translate3d(148px, 0px, 0px) rotateY(-38deg)');
+  part(fore, 'translate3d(58px, 0px, 0px)', 116, 20, 20, '#3a506d');
+  part(fore, 'translate3d(120px, 0px, 0px)', 16, 20, 20, '#9fb2c9');
+  part(fore, 'translate3d(139px, 22px, 0px)', 28, 5, 10, '#9fb2c9');
+  part(fore, 'translate3d(139px, -22px, 0px)', 28, 5, 10, '#9fb2c9');
+  part(fore, 'translate3d(154px, 0px, 0px)', 34, 34, 34, '#ffb547');
+
+  // orbit camera drag
+  var rotX = 62, rotZ = -32, drag = null;
+  sceneEl.addEventListener('pointerdown', function(e){
+    drag = { x: e.clientX, y: e.clientY, rx: rotX, rz: rotZ };
+    if (sceneEl.setPointerCapture) sceneEl.setPointerCapture(e.pointerId);
+  });
+  sceneEl.addEventListener('pointermove', function(e){
+    if (!drag) return;
+    rotZ = drag.rz + (e.clientX - drag.x) * 0.4;
+    rotX = Math.max(18, Math.min(86, drag.rx - (e.clientY - drag.y) * 0.3));
+    world.style.transform = 'rotateX(' + rotX + 'deg) rotateZ(' + rotZ + 'deg) scale3d(.82,.82,.82)';
+  });
+  sceneEl.addEventListener('pointerup', function(){ drag = null; });
+  sceneEl.addEventListener('pointercancel', function(){ drag = null; });
+
+  // ---------- live robot simulation ----------
+  var rPhase = document.getElementById('rPhase');
+  var rSet = document.getElementById('rSet');
+  var rAct = document.getElementById('rAct');
+  var rErr = document.getElementById('rErr');
+  var rCnt = document.getElementById('rCnt');
+  var rDuty = document.getElementById('rDuty');
+  var rBar = document.getElementById('rBar');
+  var rChips = [].slice.call(document.querySelectorAll('#rChips span'));
+  var go = document.getElementById('go');
+  var goReset = document.getElementById('goReset');
+  var raf = null, a = 0, v = 0, s = 0;
+
+  function smoother(p){ return p*p*p*(p*(p*6-15)+10); }
+  function clamp(x, lo, hi){ return Math.max(lo, Math.min(hi, x)); }
+
+  function paint(phase, layers){
+    arm3d.style.transform = 'translate3d(0px, 0px, 126px) rotateY(' + (-a).toFixed(2) + 'deg)';
+    var err = s - a;
+    var duty = clamp(err*3 + v*0.35 + a*0.42, 0, 100);
+    rSet.textContent = s.toFixed(1) + '\u00b0';
+    rAct.textContent = a.toFixed(1) + '\u00b0';
+    rErr.textContent = err.toFixed(2) + '\u00b0';
+    rCnt.textContent = Math.round(a * 16384 / 360);
+    rDuty.textContent = duty.toFixed(0) + '%';
+    rBar.style.width = duty.toFixed(1) + '%';
+    if (phase) rPhase.textContent = phase;
+    rChips.forEach(function(c){
+      var l = +c.dataset.l;
+      var on = layers && layers.indexOf(l) !== -1;
+      c.classList.toggle('on', !!on);
+      c.classList.toggle('am', !!on && (l >= 6));
+    });
+  }
+
+  function stop(){
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+  }
+
+  function simulate(ts){
+    if (!simulate.t0) { simulate.t0 = ts; simulate.last = ts; }
+    var dt = Math.min((ts - simulate.last) / 1000, 0.02);
+    simulate.last = ts;
+    var p = Math.min((ts - simulate.t0) / 1600, 1);
+    s = 90 * smoother(p);
+    // spring-damper: actual joint follows setpoint with inertia
+    v += ((s - a) * 120 - v * 16) * dt;
+    a += v * dt;
+
+    var phase, layers;
+    if (p < 0.1) {
+      phase = '1–2 · Python kirim Goal \u2192 CDR \u2192 DDS';
+      layers = [1, 2];
+    } else if (p < 0.35) {
+      phase = '3–5 · trajectory \u2192 ros2_control \u2192 CAN 0x201';
+      layers = [3, 4, 5];
+    } else if (p < 0.95) {
+      phase = '6–10 · ISR \u2192 PID 1 kHz \u2192 PWM \u2192 motor \u2192 joint';
+      layers = [5, 6, 7, 8];
+    } else if (Math.abs(s - a) > 0.05 || Math.abs(v) > 0.5) {
+      phase = '11–13 · encoder balik \u2192 error \u2192 PID koreksi';
+      layers = [5, 6, 8];
+    } else {
+      phase = 'Selesai · target 90.0\u00b0 tercapai · error \u2192 0 · loop tertutup';
+      layers = [];
+    }
+    paint(phase, layers);
+
+    if (p < 1 || Math.abs(s - a) > 0.03 || Math.abs(v) > 0.05) {
+      raf = requestAnimationFrame(simulate);
+    } else {
+      a = 90; v = 0; s = 90;
+      paint(phase, layers);
+      raf = null;
+    }
+  }
+
+  function runRobot(){
+    stop();
+    a = 0; v = 0; s = 0;
+    paint('Mengirim arm.move_joint(2, 90.0) \u2026', [0, 1]);
+    simulate.t0 = 0; simulate.last = 0;
+    raf = requestAnimationFrame(simulate);
+  }
+
+  go.addEventListener('click', runRobot);
+  goReset.addEventListener('click', function(){
+    stop();
+    a = 0; v = 0; s = 0;
+    paint('Siap. Tekan tombol untuk mengirim arm.move_joint(2, 90.0)', []);
+  });
+})();
+</script>
+</body>
+</html>

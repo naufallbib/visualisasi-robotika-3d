@@ -1,0 +1,567 @@
+﻿<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robot Penghindar Rintangan 3D</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f8;--panel:#fbfdff;--ink:#12386b;--soft:#4d6c94;--line:#9db6d4;--hot:#b45309;--hotbg:#fde9bd;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e3a66;--panel:#0b3158;--ink:#eaf4ff;--soft:#a9c8e8;--line:#4f7dab;--hot:#ffc857;--hotbg:#5c4a1c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e3a66;--panel:#0b3158;--ink:#eaf4ff;--soft:#a9c8e8;--line:#4f7dab;--hot:#ffc857;--hotbg:#5c4a1c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--bg);background-image:linear-gradient(color-mix(in srgb,var(--line) 22%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 22%,transparent) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 16px 48px}
+h1{font-size:clamp(1.7rem,5vw,2.8rem);line-height:1.1;margin:0 0 6px}
+h2{font-size:1.25rem;margin:36px 0 10px}
+p{margin:0 0 16px;color:var(--soft);max-width:70ch}
+.box{background:var(--panel);border:1.5px solid var(--line);padding:12px;min-width:0}
+.sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;align-items:start}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+button{font:500 15px Barlow,sans-serif;background:none;color:var(--ink);border:1.5px solid var(--ink);padding:6px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.states{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;text-align:center;font-weight:500}
+.states div{border:1.5px solid var(--line);padding:6px 2px}
+.states .on{background:var(--hotbg);border-color:var(--hot)}
+pre{margin:0;overflow-x:auto;font:12.5px/1.6 'IBM Plex Mono',monospace}
+pre span{display:block;min-width:max-content;padding:0 6px;border-left:3px solid transparent}
+pre span.on{background:var(--hotbg);border-left-color:var(--hot)}
+.scroll{overflow-x:auto}
+svg{min-width:640px;width:100%;display:block;font:14px Barlow,sans-serif;fill:var(--ink)}
+svg rect{fill:none;stroke:var(--ink);stroke-width:1.5}
+svg path{fill:none;stroke:var(--soft);stroke-width:1.5}
+li{margin-bottom:4px}
+table{width:100%;border-collapse:collapse;min-width:420px}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+h3{font-size:1.05rem;margin:20px 0 6px}
+code{font-family:'IBM Plex Mono',monospace;font-size:.9em}
+
+/* ---------- 3D arena ---------- */
+.arena{position:relative;height:470px;border:1.5px solid var(--ink);overflow:hidden;perspective:1300px;cursor:grab;touch-action:none;user-select:none;
+  background:
+    radial-gradient(circle at 18% 12%, #7dd3fc 0%, transparent 42%),
+    radial-gradient(circle at 82% 16%, #f9a8d4 0%, transparent 44%),
+    radial-gradient(circle at 55% 95%, #fde68a 0%, transparent 48%),
+    linear-gradient(155deg, #c7d2fe 0%, #fbcfe8 42%, #bae6fd 74%, #bbf7d0 100%);}
+.arena:active{cursor:grabbing}
+button.on{background:var(--hot);color:var(--panel);border-color:var(--hot)}
+.erasing .obs .face{pointer-events:auto;cursor:pointer}
+.erasing .obs .face:hover{filter:brightness(1.45) saturate(1.3)!important}
+.world{position:absolute;left:50%;top:55%;width:0;height:0;transform-style:preserve-3d;transform:rotateX(63deg) rotateZ(-32deg) scale3d(.72,.72,.72);will-change:transform}
+.node{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;pointer-events:none}
+.face{position:absolute;backface-visibility:visible;pointer-events:none}
+.disc{position:absolute;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3)}
+.rshadow{position:absolute;left:-30px;top:-25px;width:60px;height:50px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),transparent);transform:translateZ(0.6px);pointer-events:none}
+.floor{
+  position:absolute;left:-300px;top:-210px;width:600px;height:420px;cursor:crosshair;
+  background-color:#2b8a5e;
+  background-image:
+    linear-gradient(45deg, #2f9466 25%, transparent 25%, transparent 75%, #2f9466 75%),
+    linear-gradient(45deg, #2f9466 25%, transparent 25%, transparent 75%, #2f9466 75%),
+    radial-gradient(circle at 50% 50%, #35a673 0%, #1f6b48 100%);
+  background-size:48px 48px, 48px 48px, 100% 100%;
+  background-position:0 0, 24px 24px, 0 0;
+  box-shadow:inset 0 0 0 2px #164a32, inset 0 0 60px rgba(0,0,0,.35);
+}
+.ray{position:absolute;left:0;top:0;height:2px;background:var(--hot);transform-origin:0 50%;opacity:.8}
+.arena .tip{position:absolute;left:12px;bottom:10px;font:12px 'IBM Plex Mono',monospace;color:var(--soft);pointer-events:none}
+.arena .tag3d{position:absolute;right:12px;top:10px;font:12px 'IBM Plex Mono',monospace;color:var(--hot);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.arena .tag3d::after{content:''}}
+
+/* ---------- galeri komponen 3D ---------- */
+.comps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:14px}
+.comp{background:var(--panel);border:1.5px solid var(--line);min-width:0;overflow:hidden}
+.comp .stage{position:relative;height:190px;overflow:hidden;perspective:700px;border-bottom:1.5px solid var(--line);
+  background:radial-gradient(circle at 20% 20%, #7dd3fc 0%, transparent 45%),radial-gradient(circle at 85% 25%, #f9a8d4 0%, transparent 45%),linear-gradient(160deg,#c7d2fe,#fbcfe8 50%,#bbf7d0)}
+.comp .mworld{position:absolute;left:50%;top:56%;width:0;height:0;transform-style:preserve-3d;
+  animation:compturn 7s ease-in-out infinite alternate;
+  transform:rotateX(62deg) rotateZ(-48deg) scale3d(var(--s,1.6),var(--s,1.6),var(--s,1.6))}
+.comp:hover .mworld{animation-play-state:paused}
+@keyframes compturn{
+  from{transform:rotateX(62deg) rotateZ(-48deg) scale3d(var(--s,1.6),var(--s,1.6),var(--s,1.6))}
+  to{transform:rotateX(62deg) rotateZ(48deg) scale3d(var(--s,1.6),var(--s,1.6),var(--s,1.6))}
+}
+.comp .cbody{padding:10px 12px}
+.comp h3{margin:0 0 4px;font-size:1rem}
+.comp p{margin:0 0 6px;font-size:13.5px;color:var(--soft)}
+.comp .pins{font:12px/1.5 'IBM Plex Mono',monospace;color:var(--hot)}
+@media (prefers-reduced-motion:reduce){
+  .comp .mworld{animation:none;transform:rotateX(62deg) rotateZ(-42deg) scale3d(var(--s,1.6),var(--s,1.6),var(--s,1.6))}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Robot penghindar rintangan — 3D</h1>
+<p>Arduino Uno membaca jarak, lalu mengatur dua motor. Jalankan simulasinya dan lihat baris kode mana yang sedang bekerja. Ketuk lantai arena untuk menambah rintangan, tekan <b>Hapus rintangan</b> lalu ketuk balok untuk menghapusnya, seret untuk memutar kamera 3D.</p>
+
+<div class="sim">
+  <div class="box">
+    <div class="arena" id="arena" aria-label="Simulasi 3D robot di arena">
+      <div class="world" id="world">
+        <div class="floor" id="floor"></div>
+      </div>
+      <div class="tip" id="tip">ketuk lantai = tambah rintangan · seret = putar kamera</div>
+      <div class="tag3d">3D · CSS perspective</div>
+    </div>
+    <div class="bar">
+      <button id="play">Jeda</button><button id="reset">Ulangi</button>
+      <button id="erase" aria-pressed="false">Hapus rintangan</button>
+      <label>Batas jarak <b id="bv">20</b> cm <input id="batas" type="range" min="15" max="50" value="20"></label>
+    </div>
+    <div class="bar">Jarak terbaca: <b id="jarak">–</b></div>
+    <div class="states"><div id="s0">Maju</div><div id="s1">Berhenti</div><div id="s2">Mundur</div><div id="s3">Putar</div></div>
+  </div>
+  <div class="box"><pre id="code"></pre></div>
+</div>
+
+<h2>Arsitektur dan wiring</h2>
+<div class="box scroll">
+<svg viewBox="0 0 800 300" role="img" aria-label="Diagram sambungan sensor, Arduino, driver motor, motor, dan baterai">
+  <rect x="10" y="60" width="140" height="90"/><text x="80" y="100" text-anchor="middle">HC-SR04</text><text x="80" y="120" text-anchor="middle">sensor jarak</text>
+  <rect x="270" y="30" width="160" height="160"/><text x="350" y="115" text-anchor="middle">Arduino Uno</text>
+  <rect x="540" y="30" width="120" height="160"/><text x="600" y="115" text-anchor="middle">L298N</text>
+  <rect x="710" y="40" width="80" height="50"/><text x="750" y="70" text-anchor="middle">Motor kiri</text>
+  <rect x="710" y="130" width="80" height="50"/><text x="750" y="160" text-anchor="middle">Motor kanan</text>
+  <rect x="540" y="235" width="120" height="50"/><text x="600" y="265" text-anchor="middle">Baterai 7–12 V</text>
+  <path d="M270 80H150M150 130H270M430 50H540M430 75H540M430 100H540M430 130H540M430 155H540M430 180H540M660 65H710M660 155H710M600 235V190M540 260H350V190M80 150V215H290V190"/>
+  <text x="160" y="73">TRIG ← D9</text><text x="160" y="123">ECHO → D10</text>
+  <text x="440" y="46">D5 → ENA</text><text x="440" y="71">D2 → IN1</text><text x="440" y="96">D3 → IN2</text><text x="440" y="126">D4 → IN3</text><text x="440" y="151">D7 → IN4</text><text x="440" y="176">D6 → ENB</text>
+  <text x="360" y="253">GND bersama</text><text x="90" y="208">5V dan GND sensor</text>
+</svg>
+</div>
+
+<h3>Cara kerja arsitektur</h3>
+<p>Robot mengulang siklus baca, putuskan, lalu bergerak.</p>
+<ul>
+  <li><b>HC-SR04</b> adalah mata robot, mengukur jarak dengan gelombang ultrasonik.</li>
+  <li><b>Arduino Uno</b> adalah otaknya, membandingkan jarak dengan batas aman (bawaan 20 cm).</li>
+  <li><b>L298N</b> menyalurkan daya baterai ke motor sesuai perintah Arduino, karena pin Arduino tidak kuat menyuplai motor.</li>
+  <li><b>Dua motor DC</b> memutar roda kiri dan kanan. Untuk berbelok, keduanya diputar berlawanan arah.</li>
+</ul>
+<h3>Penjelasan wiring</h3>
+<div class="scroll"><table>
+  <tr><th>Dari</th><th>Ke</th><th>Fungsi</th></tr>
+  <tr><td>D9</td><td>TRIG sensor</td><td>Memicu pengukuran</td></tr>
+  <tr><td>ECHO sensor</td><td>D10</td><td>Mengirim hasil pantulan</td></tr>
+  <tr><td>5V dan GND Arduino</td><td>VCC dan GND sensor</td><td>Daya sensor</td></tr>
+  <tr><td>D5</td><td>ENA</td><td>Kecepatan motor kiri</td></tr>
+  <tr><td>D2, D3</td><td>IN1, IN2</td><td>Arah motor kiri</td></tr>
+  <tr><td>D4, D7</td><td>IN3, IN4</td><td>Arah motor kanan</td></tr>
+  <tr><td>D6</td><td>ENB</td><td>Kecepatan motor kanan</td></tr>
+  <tr><td>Baterai 7–12 V</td><td>12V dan GND L298N</td><td>Daya motor</td></tr>
+</table></div>
+
+<h2>Penjelasan kode</h2>
+<h3>Pengaturan awal</h3>
+<p><code>#define</code> dan <code>const int</code> memberi nama pada nomor pin. <code>BATAS</code> adalah jarak minimum sebelum robot menghindar. <code>setup()</code> berjalan sekali untuk menentukan pin keluaran dan masukan.</p>
+<h3><code>bacaJarak()</code></h3>
+<p>Arduino mengirim pulsa 10 mikrodetik ke TRIG, lalu <code>pulseIn</code> mengukur lama pantulannya. Hasilnya dibagi 58 untuk mendapat sentimeter, misalnya 1160 mikrodetik berarti 20 cm. Jika tidak ada pantulan, jarak dianggap 400 cm.</p>
+<h3><code>motor(kiri, kanan)</code></h3>
+<p>Tanda angka menentukan arah, besarnya (0–255) menentukan kecepatan. <code>motor(180,180)</code> maju, <code>motor(-150,-150)</code> mundur, <code>motor(160,-160)</code> putar kanan, dan <code>motor(0,0)</code> berhenti.</p>
+<h3><code>loop()</code></h3>
+<p>Jika jarak lebih besar dari <code>BATAS</code>, robot maju. Jika tidak, robot berhenti 0,2 detik, mundur 0,3 detik, berputar 0,35 detik, berhenti, lalu membaca jarak lagi.</p>
+<p>Saat uji coba, jika satu roda berputar terbalik, tukar dua kabel motor itu di terminal L298N.</p>
+
+<h2>Visualisasi komponen robot</h2>
+<p>Model 3D tiap komponen. Arahkan kursor ke kartu untuk menghentikan rotasi dan melihat detailnya.</p>
+<div class="comps" id="comps"></div>
+
+<h2>Komponen dan catatan rakit</h2>
+<ul>
+  <li>Arduino Uno, sensor HC-SR04, driver L298N, 2 motor DC bergir, roda bebas, sasis, dan baterai.</li>
+  <li>Lepas jumper ENA dan ENB pada L298N agar kecepatan bisa diatur lewat PWM.</li>
+  <li>Sambungkan GND baterai, L298N, dan Arduino menjadi satu. Arduino tetap perlu catu daya sendiri (USB atau baterai ke jack).</li>
+  <li>Simulasi ini disederhanakan. Di robot asli, sesuaikan kecepatan dan lama putaran dengan hasil uji.</li>
+</ul>
+<button id="copy">Salin kode</button>
+</main>
+<script>
+const src=`#define TRIG 9
+#define ECHO 10
+const int ENA=5, IN1=2, IN2=3;
+const int IN3=4, IN4=7, ENB=6;
+const int BATAS = 20;   // cm
+
+void setup() {
+  int keluaran[] = {TRIG,ENA,IN1,IN2,IN3,IN4,ENB};
+  for (int p : keluaran) pinMode(p, OUTPUT);
+  pinMode(ECHO, INPUT);
+}
+
+long bacaJarak() {
+  digitalWrite(TRIG, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  long us = pulseIn(ECHO, HIGH, 30000);
+  return us == 0 ? 400 : us / 58;
+}
+
+void motor(int kiri, int kanan) {
+  digitalWrite(IN1, kiri > 0);
+  digitalWrite(IN2, kiri < 0);
+  digitalWrite(IN3, kanan > 0);
+  digitalWrite(IN4, kanan < 0);
+  analogWrite(ENA, abs(kiri));
+  analogWrite(ENB, abs(kanan));
+}
+
+void loop() {
+  long jarak = bacaJarak();
+  if (jarak > BATAS) {
+    motor(180, 180);      // maju
+  } else {
+    motor(0, 0);          // berhenti
+    delay(200);
+    motor(-150, -150);    // mundur
+    delay(300);
+    motor(160, -160);     // putar kanan
+    delay(350);
+    motor(0, 0);
+  }
+}`.split('\n');
+const $=id=>document.getElementById(id);
+$('code').innerHTML=src.map(l=>'<span>'+(l.replace(/</g,'&lt;')||' ')+'</span>').join('');
+const rows=$('code').children,find=t=>src.findIndex(l=>l.includes(t));
+const iB=find('const int BATAS'),iR=find('long jarak'),hi=[[iR,find('if (jarak'),find('// maju')],[find('// berhenti')],[find('// mundur')],[find('// putar')]];
+const dur=[0,.2,.3,.35];
+
+/* ---------- 3D builders (CSS preserve-3d) ---------- */
+const world=$('world'), arena=$('arena'), floorEl=$('floor');
+function boxNode(w,d,h,color){
+  const n=document.createElement('div'); n.className='node';
+  function face(fw,fh,t,b){
+    const f=document.createElement('div'); f.className='face';
+    f.style.width=fw+'px'; f.style.height=fh+'px';
+    f.style.left=(-fw/2)+'px'; f.style.top=(-fh/2)+'px';
+    f.style.background=color; f.style.filter='brightness('+b+')';
+    f.style.transform=t; n.appendChild(f);
+  }
+  face(w,d,'translateZ('+(h/2)+'px)',1.4);
+  face(w,d,'translateZ('+(-h/2)+'px) rotateX(180deg)',0.45);
+  face(w,h,'translateY('+(d/2)+'px) rotateX(90deg)',1.0);
+  face(w,h,'translateY('+(-d/2)+'px) rotateX(90deg)',0.68);
+  face(h,d,'translateX('+(w/2)+'px) rotateY(-90deg)',0.82);
+  face(h,d,'translateX('+(-w/2)+'px) rotateY(-90deg)',0.58);
+  return n;
+}
+/* helper: bidang lingkaran (roda, transducer) */
+function flatDisc(parent,t,r,bg){
+  const f=document.createElement('div'); f.className='disc';
+  f.style.width=f.style.height=(2*r)+'px';
+  f.style.left=f.style.top=(-r)+'px';
+  f.style.background=bg; f.style.transform=t;
+  parent.appendChild(f);
+}
+function node(parent,transform){const n=document.createElement('div');n.className='node';n.style.transform=transform;parent.appendChild(n);return n}
+function part(parent,t,w,d,h,color){const n=node(parent,t);n.appendChild(boxNode(w,d,h,color));return n}
+
+/* static arena: 4 dinding rendah */
+part(world,'translate3d(0px,-206px,10px)',600,8,20,'#14b8a6');
+part(world,'translate3d(0px,206px,10px)',600,8,20,'#8b5cf6');
+part(world,'translate3d(-296px,0px,10px)',8,404,20,'#f97316');
+part(world,'translate3d(296px,0px,10px)',8,404,20,'#ec4899');
+
+/* obstacles group */
+const obsGroup=node(world,'translate3d(0px,0px,0px)');
+
+/* robot root: origin at arena center, +X = arah maju */
+const robotRoot=node(world,'translate3d(0px,0px,0px)');
+const rshadow=document.createElement('div'); rshadow.className='rshadow'; robotRoot.appendChild(rshadow);
+const TIRE='radial-gradient(circle, #d7dde3 0 13%, #8d99a6 13% 17%, #f0c62d 17% 56%, #b98f10 56% 61%, #171c22 61% 100%)';
+const EYE='radial-gradient(circle, #2a3138 0 24%, #9aa6b2 24% 44%, #dfe5ea 44% 66%, #b8c2cc 66% 100%)';
+
+/* chasis papan akrilik */
+part(robotRoot,'translate3d(0px,0px,14px)',42,32,2,'#35577f');
+/* baterai pack di kolong */
+part(robotRoot,'translate3d(-8px,0px,7px)',26,22,8,'#20252c');
+/* caster wheel depan */
+part(robotRoot,'translate3d(19px,0px,4px)',5,5,7,'#151a20');
+
+/* roda kiri/kanan: motor gearbox kuning + ban hitam + hub */
+[[19,-1],[-19,1]].forEach(function(pair){
+  const y=pair[0], s=pair[1];
+  part(robotRoot,'translate3d(-4px,'+(y>0?11:-11)+'px,10px)',18,10,12,'#e6c229');
+  const wn=node(robotRoot,'translate3d(-4px,'+y+'px,11.5px)');
+  wn.appendChild(boxNode(22,7,22,'#182838'));
+  flatDisc(wn,'translateY('+(s>0?3.6:-3.6)+'px) rotateX(90deg)',11,TIRE);
+  flatDisc(wn,'translateY('+(s>0?-3.6:3.6)+'px) rotateX(90deg)',11,TIRE);
+  flatDisc(wn,'translateY('+(s>0?3.8:-3.8)+'px) rotateX(90deg)',2.2,'#dfe5ea');
+});
+
+/* L298N: PCB merah + heatsink + terminal + kabel ke motor */
+part(robotRoot,'translate3d(-11px,0px,16.4px)',18,18,2.4,'#c0392b');
+part(robotRoot,'translate3d(-11px,0px,20.3px)',8,11,5.5,'#1a1f26');
+[-3.5,0,3.5].forEach(function(fy){
+  part(robotRoot,'translate3d(-11px,'+fy+'px,23.4px)',8,1.4,2.4,'#2b3138');
+});
+[-5.5,0,5.5].forEach(function(ty){
+  part(robotRoot,'translate3d(-19.5px,'+ty+'px,19.5px)',3.2,4,5.2,'#2e8b57');
+});
+part(robotRoot,'translate3d(-4px,10.8px,17.2px)',16,1.3,1.3,'#d64545');
+part(robotRoot,'translate3d(-4px,-10.8px,17.2px)',16,1.3,1.3,'#d64545');
+part(robotRoot,'translate3d(-4px,12.4px,16.5px)',16,1.1,1.1,'#16181c');
+part(robotRoot,'translate3d(-4px,-12.4px,16.5px)',16,1.1,1.1,'#16181c');
+
+/* Arduino Uno: PCB biru + USB + header + chip + tombol reset */
+part(robotRoot,'translate3d(9px,0px,16.2px)',24,17,2.2,'#1f7fb8');
+part(robotRoot,'translate3d(-2.5px,-4px,19.4px)',5,7,4,'#c3ccd5');
+part(robotRoot,'translate3d(9px,6.2px,18.4px)',20,2,1.8,'#181c22');
+part(robotRoot,'translate3d(9px,-6.2px,18.4px)',20,2,1.8,'#181c22');
+part(robotRoot,'translate3d(10px,0px,18px)',7,6,1.4,'#12161b');
+part(robotRoot,'translate3d(-1.5px,4.5px,18.2px)',2.2,2.2,1.6,'#d64545');
+part(robotRoot,'translate3d(5px,-2px,17.8px)',1.6,1,1.2,'#ffb547');
+
+/* HC-SR04: PCB biru + 2 transducer "mata" + kristal + pin + braket */
+part(robotRoot,'translate3d(21.5px,0px,17.8px)',3,20,5.5,'#2c3d52');
+part(robotRoot,'translate3d(22px,0px,25px)',2.4,26,12,'#1f6fb0');
+[[6.8],[-6.8]].forEach(function(pair){
+  const ey=pair[0];
+  const en=node(robotRoot,'translate3d(23.6px,'+ey+'px,25.5px)');
+  flatDisc(en,'translateX(1.1px) rotateY(-90deg)',4.1,EYE);
+  flatDisc(en,'translateX(-1.1px) rotateY(-90deg)',4.1,EYE);
+});
+part(robotRoot,'translate3d(23.3px,0px,20.8px)',2,4.2,2.2,'#cfd6dd');
+part(robotRoot,'translate3d(22px,6.8px,17.5px)',1.2,1.6,2.6,'#d4a017');
+part(robotRoot,'translate3d(22px,-6.8px,17.5px)',1.2,1.6,2.6,'#d4a017');
+const rayEls=[-.3,0,.3].map(off=>{
+  const el=document.createElement('div'); el.className='ray'; robotRoot.appendChild(el);
+  el.dataset.off=off; return el;
+});
+
+/* camera orbit */
+let rotX=63, rotZ=-32, drag=null, moved=0;
+function applyCam(){ world.style.transform='rotateX('+rotX+'deg) rotateZ('+rotZ+'deg) scale3d(.72,.72,.72)'; }
+arena.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,rx:rotX,rz:rotZ};moved=0});
+arena.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  moved=Math.max(moved,Math.hypot(dx,dy));
+  rotZ=drag.rz+dx*0.4;
+  rotX=Math.max(20,Math.min(86,drag.rx-dy*0.3));
+  applyCam();
+});
+addEventListener('pointerup',()=>{drag=null});
+addEventListener('pointercancel',()=>{drag=null});
+
+/* ---------- simulasi ---------- */
+const PALETTE=['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f97316'];
+let r,st,t,boxes,boxColors=[],colorIdx=0,erasing=false,batas=20,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+function rebuildObstacles(){
+  obsGroup.innerHTML='';
+  boxes.forEach((b,i)=>{
+    const n=part(obsGroup,'translate3d('+(b[0]+b[2]/2-300)+'px,'+(b[1]+b[3]/2-210)+'px,30px)',b[2],b[3],60,boxColors[i]||PALETTE[i%PALETTE.length]);
+    n.classList.add('obs');
+    n.addEventListener('click',ev=>{
+      if(!erasing||moved>5)return;
+      ev.stopPropagation();
+      boxes.splice(i,1); boxColors.splice(i,1);
+      rebuildObstacles();
+    });
+  });
+}
+function reset(){
+  r={x:80,y:210,a:-.25};st=0;t=0;
+  boxes=[[250,90,70,90],[410,250,100,60],[180,300,60,60]];
+  boxColors=[PALETTE[0],PALETTE[3],PALETTE[5]];
+  colorIdx=6;
+  rebuildObstacles();
+}
+function solid(x,y){return x<0||y<0||x>600||y>420||boxes.some(b=>x>b[0]&&x<b[0]+b[2]&&y>b[1]&&y<b[1]+b[3])}
+function ray(off){const a=r.a+off;let d=0;while(d<800&&!solid(r.x+Math.cos(a)*(22+d),r.y+Math.sin(a)*(22+d)))d+=2;return d}
+const sense=()=>Math.min(ray(-.3),ray(0),ray(.3))/2;
+function step(dt){
+  if(st===0){
+    if(sense()<=batas){st=1;t=0;return}
+    const x=r.x+Math.cos(r.a)*80*dt,y=r.y+Math.sin(r.a)*80*dt;
+    if([...Array(12).keys()].some(i=>solid(x+20*Math.cos(i*.524),y+20*Math.sin(i*.524)))){st=1;t=0}else{r.x=x;r.y=y}
+    return}
+  t+=dt;
+  if(st===2){const x=r.x-Math.cos(r.a)*65*dt,y=r.y-Math.sin(r.a)*65*dt;if(!solid(x-Math.cos(r.a)*20,y-Math.sin(r.a)*20)){r.x=x;r.y=y}}
+  if(st===3)r.a+=3.6*dt;
+  if(t>=dur[st]){st=(st+1)%4;t=0}
+}
+function render3D(){
+  robotRoot.style.transform='translate3d('+(r.x-300).toFixed(2)+'px,'+(r.y-210).toFixed(2)+'px,0px) rotateZ('+r.a.toFixed(4)+'rad)';
+  rayEls.forEach(el=>{
+    const off=+el.dataset.off, d=Math.min(ray(off),160);
+    el.style.width=d.toFixed(1)+'px';
+    el.style.transform='translate3d(25px,-1px,2px) rotateZ('+off+'rad)';
+  });
+  $('jarak').textContent=Math.round(sense())+' cm';
+  for(let i=0;i<4;i++)$('s'+i).className=i===st?'on':'';
+  [...rows].forEach((e,i)=>e.className=hi[st].includes(i)?'on':'');
+}
+function loop(now){
+  const dt=Math.min((now-last)/1000,.04)||0;last=now;
+  if(run)step(dt);
+  render3D();
+  requestAnimationFrame(loop);
+}
+const label=()=>$('play').textContent=run?'Jeda':'Jalankan';
+$('play').onclick=()=>{run=!run;label()};
+$('reset').onclick=reset;
+$('batas').oninput=e=>{
+  batas=+e.target.value;$('bv').textContent=batas;
+  src[iB]=`const int BATAS = ${batas};   // cm`;
+  rows[iB].textContent=src[iB];
+};
+/* klik lantai arena → tambah rintangan (abaikan kalau baru menyeret kamera) */
+floorEl.addEventListener('click',e=>{
+  if(moved>5||erasing)return;
+  const x=e.offsetX, y=e.offsetY;
+  if(x<0||y<0||x>600||y>420)return;
+  if(Math.hypot(x-r.x,y-r.y)>55){
+    boxes.push([Math.max(0,Math.min(550,x-25)),Math.max(0,Math.min(370,y-25)),50,50]);
+    boxColors.push(PALETTE[colorIdx++ % PALETTE.length]);
+    rebuildObstacles();
+  }
+});
+/* mode hapus rintangan */
+$('erase').onclick=()=>{
+  erasing=!erasing;
+  $('erase').classList.toggle('on',erasing);
+  $('erase').setAttribute('aria-pressed',erasing);
+  arena.classList.toggle('erasing',erasing);
+  floorEl.style.cursor=erasing?'default':'crosshair';
+  $('tip').textContent=erasing
+    ?'mode hapus: ketuk balok untuk menghapus · seret = putar kamera'
+    :'ketuk lantai = tambah rintangan · seret = putar kamera';
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(src.join('\n'));$('copy').textContent='Kode tersalin'}
+  catch(e){const g=getSelection();g.selectAllChildren($('code'));$('copy').textContent='Kode dipilih, tekan salin'}
+};
+/* ---------- galeri komponen 3D ---------- */
+const EYE2='radial-gradient(circle, #2a3138 0 22%, #9aa6b2 22% 46%, #eef2f5 46% 64%, #b8c2cc 64% 100%)';
+const COMPS=[
+  {name:'Arduino Uno',scale:1.7,pins:'D9 TRIG · D10 ECHO · D2–D7 ke L298N',
+   desc:'Otak robot. Membaca jarak, membandingkan dengan BATAS, lalu mengatur arah dan PWM kedua motor.',
+   build:m=>{
+     part(m,'translate3d(0px,0px,2px)',60,42,4,'#1f7fb8');
+     part(m,'translate3d(-27px,-8px,9px)',12,17,10,'#c3ccd5');
+     part(m,'translate3d(-27px,8px,7px)',9,8,6,'#2b3138');
+     part(m,'translate3d(4px,15px,6px)',46,4,3,'#181c22');
+     part(m,'translate3d(4px,-15px,6px)',46,4,3,'#181c22');
+     part(m,'translate3d(8px,0px,5.5px)',16,13,3,'#12161b');
+     part(m,'translate3d(22px,10px,5px)',7,3.5,2,'#c3ccd5');
+     part(m,'translate3d(-5px,11px,5.5px)',4.5,4.5,3.2,'#d64545');
+     part(m,'translate3d(18px,-8px,5px)',4,3,2,'#ffb547');
+     part(m,'translate3d(25px,4px,5px)',3,3,2,'#7ee787');
+   }},
+  {name:'Sensor HC-SR04',scale:1.5,pins:'TRIG ← D9 · ECHO → D10 · VCC 5V · GND',
+   desc:'Mata robot. Mengirim pulsa ultrasonik 40 kHz lalu mengukur waktu pantul untuk menghitung jarak.',
+   build:m=>{
+     part(m,'translate3d(10px,0px,0px)',5,64,26,'#1f6fb0');
+     [[17],[-17]].forEach(function(p){
+       const en=node(m,'translate3d(13.5px,'+p[0]+'px,3px)');
+       flatDisc(en,'translateX(1.5px) rotateY(-90deg)',10,EYE2);
+       flatDisc(en,'translateX(-1.5px) rotateY(-90deg)',10,EYE2);
+     });
+     part(m,'translate3d(13px,0px,-5px)',4,10,5,'#cfd6dd');
+     part(m,'translate3d(10px,17px,-17px)',2.4,4,6,'#d4a017');
+     part(m,'translate3d(10px,-17px,-17px)',2.4,4,6,'#d4a017');
+   }},
+  {name:'Driver L298N',scale:1.55,pins:'ENA←D5 · IN1←D2 · IN2←D3 · IN3←D4 · IN4←D7 · ENB←D6',
+   desc:'Jembatan daya. Menyalurkan arus baterai ke dua motor sesuai sinyal logika dari Arduino.',
+   build:m=>{
+     part(m,'translate3d(0px,0px,0px)',46,44,4,'#c0392b');
+     part(m,'translate3d(-6px,0px,10px)',16,26,14,'#1a1f26');
+     [-10,-3.5,3.5,10].forEach(function(fy){
+       part(m,'translate3d(-6px,'+fy+'px,18.5px)',16,2,4,'#2b3138');
+     });
+     [-14,0,14].forEach(function(ty){
+       part(m,'translate3d(-21px,'+ty+'px,9px)',6,10,10,'#2e8b57');
+     });
+     part(m,'translate3d(17px,0px,5px)',5,32,6,'#1f3b57');
+     part(m,'translate3d(17px,0px,8.5px)',4,30,1.5,'#c3ccd5');
+     part(m,'translate3d(14px,-17px,7px)',6,6,8,'#1a1f26');
+   }},
+  {name:'Motor DC + roda',scale:1.5,pins:'Motor kiri: OUT1/OUT2 · kanan: OUT3/OUT4',
+   desc:'Penggerak. Motor bergir kuning memutar roda; roda kiri dan kanan berlawanan arah untuk berbelok.',
+   build:function(m){
+     part(m,'translate3d(-10px,0px,0px)',30,16,20,'#e6c229');
+     part(m,'translate3d(6px,0px,0px)',8,4,4,'#c3ccd5');
+     const wn=node(m,'translate3d(14px,0px,0px)');
+     wn.appendChild(boxNode(7,38,38,'#182838'));
+     flatDisc(wn,'translateX(3.6px) rotateY(-90deg)',19,TIRE);
+     flatDisc(wn,'translateX(-3.6px) rotateY(-90deg)',19,TIRE);
+     flatDisc(wn,'translateX(4px) rotateY(-90deg)',4,'#dfe5ea');
+     flatDisc(wn,'translateX(-4px) rotateY(-90deg)',4,'#dfe5ea');
+   }},
+  {name:'Baterai 7–12 V',scale:1.5,pins:'12V + GND ke L298N · GND disatukan dengan Arduino',
+   desc:'Sumber daya motor. Arduino tetap butuh catu daya sendiri lewat USB atau jack.',
+   build:m=>{
+     part(m,'translate3d(0px,0px,0px)',54,36,12,'#20252c');
+     [-9,9].forEach(function(cy){
+       part(m,'translate3d(0px,'+cy+'px,12px)',42,13,11,'#2563eb');
+       part(m,'translate3d(-21px,'+cy+'px,12px)',4,13,11,'#c3ccd5');
+       part(m,'translate3d(21px,'+cy+'px,12px)',4,13,11,'#c3ccd5');
+       part(m,'translate3d(0px,'+cy+'px,18px)',22,7,1.4,'#e0c060');
+     });
+     part(m,'translate3d(-20px,0px,20px)',2,2,10,'#d64545');
+     part(m,'translate3d(-16px,0px,20px)',2,2,10,'#181c22');
+   }},
+  {name:'Chasis akrilik',scale:1.5,pins:'4 spacer + braket motor + dudukan sensor',
+   desc:'Rangka tempat semua modul dipasang. Papan bawah menahan baterai, papan atas menahan Arduino dan driver.',
+   build:m=>{
+     part(m,'translate3d(0px,0px,0px)',64,48,3,'#3d6fa8');
+     [[-27,20],[27,20],[-27,-20],[27,-20]].forEach(function(pt){
+       part(m,'translate3d('+pt[0]+'px,'+pt[1]+'px,13px)',5,5,24,'#c3ccd5');
+     });
+     part(m,'translate3d(0px,0px,27px)',56,40,2.5,'#8bb8dc');
+     part(m,'translate3d(-14px,0px,29px)',34,26,2,'#c0392b');
+   }},
+  {name:'Roda bebas (caster)',scale:2,pins:'tanpa kabel · murni mekanis',
+   desc:'Roda penyeimbang di depan/belakang chasis agar robot bisa berputar mulus di tempat.',
+   build:m=>{
+     const bn=node(m,'translate3d(0px,0px,0px)');
+     bn.appendChild(boxNode(14,14,14,'#141b24'));
+     flatDisc(bn,'translateZ(7.3px)',8.2,'#1b2530');
+     flatDisc(bn,'translateZ(-7.3px) rotateX(180deg)',8.2,'#1b2530');
+     flatDisc(bn,'translateY(7.3px) rotateX(90deg)',8.2,'#1b2530');
+     flatDisc(bn,'translateY(-7.3px) rotateX(90deg)',8.2,'#1b2530');
+     flatDisc(bn,'translateX(7.3px) rotateY(-90deg)',8.2,'#1b2530');
+     flatDisc(bn,'translateX(-7.3px) rotateY(-90deg)',8.2,'#1b2530');
+     part(m,'translate3d(0px,0px,12px)',24,14,3,'#c3ccd5');
+     part(m,'translate3d(0px,0px,19px)',5,5,10,'#c3ccd5');
+   }},
+  {name:'Kabel jumper',scale:1.5,pins:'TRIG · ECHO · ENA–ENB · IN1–IN4 · 5V · GND',
+   desc:'Kabel Dupont untuk menghubungkan sinyal dan daya antar Arduino, sensor, dan driver.',
+   build:m=>{
+     ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899'].forEach(function(col,i){
+       const y=i*5-12.5, z=(i%2)*4;
+       part(m,'translate3d(0px,'+y+'px,'+z+'px)',70,3,3,col);
+       part(m,'translate3d(-34px,'+y+'px,'+z+'px)',8,4.5,4.5,'#181c22');
+       part(m,'translate3d(34px,'+y+'px,'+z+'px)',8,4.5,4.5,'#181c22');
+     });
+   }}
+];
+(function buildComponents(){
+  const host=document.getElementById('comps');
+  if(!host)return;
+  COMPS.forEach(function(c){
+    const card=document.createElement('div'); card.className='comp';
+    const stage=document.createElement('div'); stage.className='stage';
+    const m=document.createElement('div'); m.className='mworld';
+    m.style.setProperty('--s',c.scale);
+    c.build(m);
+    stage.appendChild(m);
+    const body=document.createElement('div'); body.className='cbody';
+    const h=document.createElement('h3'); h.textContent=c.name;
+    const p=document.createElement('p'); p.textContent=c.desc;
+    const pins=document.createElement('div'); pins.className='pins'; pins.textContent=c.pins;
+    body.appendChild(h); body.appendChild(p); body.appendChild(pins);
+    card.appendChild(stage); card.appendChild(body);
+    host.appendChild(card);
+  });
+})();
+
+applyCam();
+reset();label();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
