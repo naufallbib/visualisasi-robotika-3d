@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualisasi Robotika 3D</title>
+<style>
+  :root{--bg:#0a1020;--card:#111a2e;--line:#233251;--txt:#e6eefc;--dim:#8fa3c4;--cy:#38e1c6;--am:#ffb547}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 15% 0%,#12324a66,transparent 60%),radial-gradient(800px 500px at 100% 10%,#2a1a3a66,transparent 55%),var(--bg);color:var(--txt);font:16px/1.55 system-ui,Segoe UI,sans-serif;display:grid;place-items:center;padding:32px 18px}
+  main{max-width:900px;width:100%}
+  .k{font:600 12px/1 'Cascadia Code',Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--cy)}
+  h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:12px 0 10px;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--am)}
+  p{color:var(--dim);max-width:62ch;margin:0 0 28px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  a.card{display:block;text-decoration:none;color:inherit;background:linear-gradient(180deg,var(--card),#0d1526);border:1px solid var(--line);border-radius:16px;padding:22px;transition:transform .15s,border-color .2s,box-shadow .2s}
+  a.card:hover{transform:translateY(-3px);border-color:var(--cy);box-shadow:0 18px 40px -20px var(--cy)}
+  .tag{font:600 10.5px/1 'Cascadia Code',Consolas,monospace;color:var(--cy);border:1px solid currentColor;border-radius:999px;padding:3px 8px;display:inline-block;margin-bottom:12px}
+  a.card.am .tag{color:var(--am)}
+  h2{font-size:19px;margin:0 0 8px}
+  a.card p{font-size:14px;margin:0;color:var(--dim)}
+  footer{margin-top:26px;font:12px 'Cascadia Code',Consolas,monospace;color:#586a85}
+</style>
+</head>
+<body>
+<main>
+  <div class="k">Robotika · Visualisasi Interaktif</div>
+  <h1>Belajar robotika lewat <em>visual 3D</em></h1>
+  <p>Dua halaman interaktif: simulasi robot penghindar rintangan berbasis Arduino, dan penjelasan bagaimana kode berubah menjadi gerakan.</p>
+  <div class="grid">
+    <a class="card" href="Robot%20Penghindar%20Rintangan%203D.html">
+      <span class="tag">Simulasi 3D</span>
+      <h2>Robot Penghindar Rintangan</h2>
+      <p>Robot beroda Arduino Uno + HC-SR04 + L298N di arena 3D. Tambah/hapus rintangan, orbit kamera, sorot baris kode aktif, wiring, dan galeri komponen 3D.</p>
+    </a>
+    <a class="card am" href="robotik-dari-kode-ke-gerakan.html">
+      <span class="tag">Penjelasan bertingkat</span>
+      <h2>Dari Kode ke Gerakan</h2>
+      <p>8 lapisan software stack robot (Python → ROS 2/DDS → RTOS → HAL → firmware → motor), 3 loop kontrol, jejak 13 langkah, dan lengan robot 3D live.</p>
+    </a>
+  </div>
+  <footer>Tanpa framework · HTML + CSS 3D + JavaScript vanilla</footer>
+</main>
+</body>
+</html>

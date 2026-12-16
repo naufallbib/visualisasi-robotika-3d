@@ -4,6 +4,8 @@ Dua halaman HTML interaktif untuk belajar robotika secara visual. Tanpa build to
 
 ## Isi repo
 
+- `index.html` — halaman utama yang menautkan kedua visualisasi.
+
 ### 1. `Robot Penghindar Rintangan 3D.html`
 
 Simulasi 3D robot beroda penghindar rintangan berbasis Arduino Uno, lengkap dengan penjelasan kode dan wiring.
@@ -43,7 +45,9 @@ Penjelasan bertingkat bagaimana bahasa pemrograman diimplementasikan ke robot: d
 
 ## Cara menjalankan
 
-Buka salah satu file `.html` langsung di browser (Chrome/Edge/Firefox). Tidak perlu server.
+**Online (GitHub Pages):** https://naufallbib.github.io/visualisasi-robotika-3d/
+
+Atau buka salah satu file `.html` langsung di browser (Chrome/Edge/Firefox). Tidak perlu server.
 
 > `Robot Penghindar Rintangan 3D.html` memuat font Google Fonts dari internet; tanpa internet tampilan tetap jalan dengan font sistem.
 
